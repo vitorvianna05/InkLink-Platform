@@ -23,7 +23,7 @@ Este arquivo e os demais documentos de SDD são mutáveis. Registram as decisõe
 | Comunicação | APIs para operações que exigem resposta imediata e eventos para propagação assíncrona. |
 | Confiabilidade | Transações locais, Outbox, consumidores idempotentes e coordenação explícita quando necessária. |
 | Evolução | Entregas pequenas de fluxos completos, com testes e revisão dos limites de responsabilidade. |
-| Monetização | Haverá cobrança, por transação ou por assinatura; modelo, contexto responsável e provedor serão definidos em decisão própria. A gestão financeira do artista continua separada da cobrança da plataforma. |
+| Monetização | Taxa de 10% sobre o valor da tatuagem, paga pelo cliente no aceite, com Pagar.me e split entre plataforma e artista; o serviço Payments é o responsável e isola o provedor para permitir migração futura ao Stripe ([decisão 0022](decisions/0022-monetization-pagarme.md)). A gestão financeira do artista continua separada da cobrança da plataforma. |
 
 SOLID deve orientar responsabilidades, contratos e dependências:
 
@@ -54,17 +54,21 @@ flowchart TB
     Gateway --> Schedule[Agenda]
     Gateway --> Chat[Conversas]
     Gateway --> Finance[Gestão financeira]
+    Gateway --> Payments[Pagamentos]
     Identity --> IdentityData[(Dados de identidade)]
     Catalog --> CatalogData[(Dados de catálogo)]
     Care --> CareData[(Dados de atendimentos)]
     Schedule --> ScheduleData[(Dados de agenda)]
     Chat --> ChatData[(Dados de conversas)]
     Finance --> FinanceData[(Dados financeiros)]
+    Payments --> PaymentsData[(Dados de pagamentos)]
+    Payments -. Adaptador .-> Provider[Provedor de pagamento: Pagar.me]
     Care <--> Events[Infraestrutura de eventos]
     Schedule <--> Events
     Chat <--> Events
     Finance <--> Events
     Catalog <--> Events
+    Payments <--> Events
 ```
 
 O diagrama apresenta responsabilidades lógicas, não uma decisão sobre provedor de nuvem, quantidade de servidores ou produtos de infraestrutura. As ligações de eventos não significam que cada serviço consuma eventos de todos os demais.
@@ -105,7 +109,7 @@ Studio e suas associações pertencem ao Catálogo, sem banco ou entidade compar
 
 Responsável pelo ciclo de negócio da relação de serviço entre cliente e artista.
 
-- Mantém solicitações, propostas, aceite e situação do atendimento.
+- Mantém solicitações, propostas, aceite e situação do atendimento. Pela [decisão 0022](decisions/0022-monetization-pagarme.md), o aceite passa a depender do pagamento confirmado por Payments (estado `PaymentPending` da proposta), a partir de P15.
 - Identifica participantes e vincula referências a flash, reserva e conversa quando aplicáveis.
 - Decide as transições permitidas do atendimento.
 - Coordena processos que afetam seu ciclo de vida, incluindo encerramento e início de novo atendimento.
@@ -147,15 +151,28 @@ Responsável pelos registros gerenciais e indicadores do artista.
 - Calcula lucro e margem estimados, conforme as regras dos requisitos.
 - Pode manter projeções de sessões concluídas e valores agendados recebidas dos contextos responsáveis.
 - Distingue recebimento, conclusão de sessão e reserva futura.
-- Não processa a cobrança da plataforma; quando o modelo de monetização for definido, a responsabilidade e os contratos serão registrados em decisão própria.
+- Não processa a cobrança da plataforma, que pertence a Payments ([decisão 0022](decisions/0022-monetization-pagarme.md)). A eventual criação automática de receita a partir de pagamentos confirmados é ponto em aberto dessa decisão.
 
 O dashboard é uma composição de informações, não um novo microsserviço obrigatório. Dados de reservas, conversas e resultados podem ser obtidos por contratos ou projeções específicas. Gestão financeira não se torna proprietária dos dados operacionais dos demais serviços.
 
 ### 4.7 Granularidade e evolução
 
-Os seis contextos constituem o mapa inicial de responsabilidades. Serão implementados por etapas conforme as funcionalidades forem entregues, sem criar serviços vazios apenas para completar o desenho.
+Os seis contextos constituem o mapa inicial de responsabilidades; a [decisão 0022](decisions/0022-monetization-pagarme.md) acrescenta Payments como sétimo contexto (seção 4.8). Serão implementados por etapas conforme as funcionalidades forem entregues, sem criar serviços vazios apenas para completar o desenho.
 
 Cada serviço implementado deve preservar fronteiras de execução, contratos e propriedade de dados. Alterações de limites serão documentadas. Separar entidades em processos sem autonomia de negócio não atende ao objetivo desta arquitetura.
+
+### 4.8 Pagamentos (Payments)
+
+Responsável pela cobrança da plataforma, conforme a [decisão 0022](decisions/0022-monetization-pagarme.md). Implementação prevista em P15.
+
+- Mantém a conta de recebimento do artista no provedor, as cobranças, a divisão entre a taxa da plataforma (10%) e a parte do artista, as tentativas, os reembolsos e as notificações do provedor.
+- Calcula taxa e parte do artista em centavos, com a taxa vigente guardada em cada cobrança, e envia ao provedor quantias absolutas.
+- Obtém o valor e os participantes da proposta em Atendimentos por contrato interno; nunca aceita valor enviado pela interface.
+- Publica a confirmação ou a falha do pagamento pela Outbox, e Atendimentos conclui ou libera o aceite.
+- Não guarda dados de cartão nem dados bancários completos; a chave secreta do provedor existe somente neste serviço.
+- Não mantém lançamentos gerenciais (Gestão financeira) nem reservas (Agenda).
+
+O provedor fica atrás de portas neutras em Application (recebedor, cobrança e tradução de notificações). O adaptador Pagar.me fica em Infrastructure; um adaptador Stripe pode ser acrescentado sem alterar Domain, Application, contratos públicos ou eventos. Cada recebedor e cobrança registra o provedor de origem, o que permite a coexistência de dois adaptadores durante uma migração. Development e Testing usam um adaptador simulado.
 
 ## 5. Organização interna dos serviços
 
@@ -296,7 +313,7 @@ O processo deve ter responsável, identificador, estado durável, etapas repetí
 2. Atendimentos recebe o pedido, valida o solicitante e registra o contexto com as referências necessárias.
 3. O artista apresenta uma proposta, e o cliente registra o aceite naquela proposta específica.
 4. A criação ou habilitação da conversa é coordenada com Conversas conforme a etapa de atendimento permitida.
-5. O aceite não cria recebimento nem reserva automaticamente um horário.
+5. O aceite não cria recebimento gerencial nem reserva automaticamente um horário. A partir de P15, o aceite depende do pagamento confirmado (seção 8.7).
 
 A captura de descrições e valores de referência deve preservar o contexto da negociação quando o catálogo mudar. A política exata de snapshots será detalhada nos contratos.
 
@@ -353,6 +370,18 @@ Application coordena as portas e transições de Domain; Infrastructure fornece 
 Receitas e custos são registrados em Gestão financeira. Sessões concluídas, reservas e quantidade de conversas podem compor projeções gerenciais ou ser consultadas em seus contextos de origem.
 
 Reservar ou encerrar um atendimento não registra automaticamente recebimento financeiro. Indicadores usam suas datas e regras de cálculo, e o dashboard distingue resultados realizados, estimativas e valores agendados. Projeções devem ser reconstruíveis sem duplicar receitas ou despesas.
+
+### 8.7 Aceite com pagamento
+
+Fluxo proposto na [decisão 0022](decisions/0022-monetization-pagarme.md), a aprovar antes da implementação em P15:
+
+1. O cliente aciona "Aceitar e pagar" na proposta vigente, escolhendo Pix ou cartão de crédito à vista.
+2. Pagamentos pede a Atendimentos a reserva da proposta para pagamento; Atendimentos valida o cliente participante e a proposta vigente, que passa a `PaymentPending` e não pode ser substituída.
+3. Pagamentos cria a cobrança no provedor com a divisão calculada e código idempotente. O cartão chega como token gerado no cliente pelo componente do provedor.
+4. A notificação do provedor é verificada, reconsultada no provedor e aplicada uma única vez (Inbox). Pagamento confirmado gera `payments.charge-paid.v1`; recusa ou expiração gera `payments.charge-failed.v1`.
+5. Atendimentos consome os eventos: confirma o aceite (`Accepted`/`Agreed`) ou devolve a proposta a `Pending`. Pagamento confirmado para proposta que não está mais em `PaymentPending` é reembolsado.
+
+O aceite continua sem reservar horário e sem criar lançamento gerencial automaticamente. Reembolso, contestação e repasse seguem os pontos em aberto da decisão.
 
 ## 9. Frontends web, iOS e Android
 
@@ -472,7 +501,7 @@ Continuam abertas, sem bloquear esta fundação:
 - Detalhes de organização que surgirem além da estrutura inicial aprovada na decisão 0001. Nomes técnicos definidos: Identity, Catalog, Engagements, Scheduling, Messaging e Finance.
 - Compartilhamento de código entre web, iOS e Android, estrutura React Native, ferramentas e processos de publicação por canal.
 - Operação de produção do Keycloak/BFF e políticas adicionais de conta. A base, o cadastro administrativo, funções e sessão inicial foram definidos na decisão 0007 e implementados em P02. O cadastro pelo próprio usuário, os provedores de e-mail e SMS e a política dos códigos de confirmação serão definidos em T10.22.
-- Modelo de monetização (taxa sobre a transação ou assinatura), contexto responsável, provedor de pagamento e efeitos em proposta, aceite e finanças.
+- Monetização: modelo, provedor, contexto responsável e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Continuam em aberto os pontos 1–22 da decisão, entre eles reembolso, contestação, repasse ao artista, integração com Gestão financeira, reconciliação, estados e falhas da cobrança, contratos, efeitos em Agenda e encerramento, escopo PCI e retenção de dados.
 - Evolução das versões fixadas nos arquivos de dependências e detalhes da restrição de intervalos de Agenda, conforme a base aprovada na decisão 0002.
 - Evolução operacional de RabbitMQ/Outbox definidos na decisão 0010 e coordenação distribuída de encerramento implementada em P07, conforme decisão 0013. O Gateway inicial utiliza YARP, conforme decisão 0007.
 - Contratos específicos de recursos e eventos. As convenções HTTP e de versionamento público já estão aprovadas na decisão 0005.

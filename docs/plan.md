@@ -18,7 +18,7 @@ Princípios de execução:
 - Introduzir autenticação, autorização, testes e observabilidade junto das funcionalidades que precisam deles.
 - Preservar autonomia dos serviços, sem bancos compartilhados por acesso direto ou bibliotecas com entidades de negócio comuns.
 - Definir ferramentas quando forem necessárias à próxima entrega, sem transformar todas as decisões futuras em bloqueios iniciais.
-- Haverá cobrança, por transação ou por assinatura; o modelo será definido em decisão própria antes de qualquer implementação de cobrança.
+- A cobrança da plataforma é uma taxa de 10% sobre o valor da tatuagem, paga pelo cliente no aceite, com Pagar.me e o serviço Payments ([decisão 0022](decisions/0022-monetization-pagarme.md)). A implementação (P15) só começa após a aprovação das propostas técnicas dessa decisão.
 
 ## 2. Marcos e sequência de referência
 
@@ -403,6 +403,23 @@ T09.01 consolidou exemplos e compatibilidade dos contratos atuais; incrementos f
 
 **Critério de conclusão:** os fluxos aprovados funcionam em uma distribuição Android verificável, consumindo os serviços reais. A ordem entre P12 e P13 pode ser alterada conforme prioridade e capacidade de execução.
 
+### P15 — Implementar a cobrança da plataforma
+
+**Prioridade:** a definir pelo responsável em relação a P11–P13. **Dependências:** T10.27 com as propostas da [decisão 0022](decisions/0022-monetization-pagarme.md) aprovadas; P04 e P10. **Situação:** pendente.
+
+**Objetivo:** cobrar pela plataforma o valor total da proposta no aceite, com 10% para a InkLink e 90% para o artista, mantendo o provedor substituível.
+
+- [ ] Criar o serviço Payments com porta neutra de provedor, adaptador simulado e adaptador Pagar.me (T15.01).
+- [ ] Cadastrar o artista como recebedor e exigir recebedor ativo para apresentar proposta (T15.02).
+- [ ] Cobrar no aceite por Pix e cartão à vista, com split de 10% e conclusão do aceite por evento (T15.03).
+- [ ] Entregar o pagamento e a situação da cobrança no website (T15.04).
+- [ ] Implementar reembolso, contestação, repasse e eventual integração com Finance conforme os pontos em aberto aprovados (T15.05).
+- [ ] Validar a cobrança integrada com o sandbox do Pagar.me e registrar evidências (T15.06).
+
+**Critério de conclusão:** o cliente paga a proposta pelo website e o aceite só se conclui com o pagamento confirmado; taxa e parte do artista somam o total; notificações repetidas ou forjadas não alteram o resultado; nenhum dado de cartão passa pelos servidores da InkLink; Domain, Application, contratos e eventos não dependem do Pagar.me. Publicação em produção depende de T10.29.
+
+**Rastreabilidade:** RF10, RF25 e RF26; RNF04, RNF05 e RNF08.
+
 ## 6. Rastreabilidade resumida
 
 | Capacidade | Requisitos principais | Etapas de backend | Entrega de interface |
@@ -418,6 +435,7 @@ T09.01 consolidou exemplos e compatibilidade dos contratos atuais; incrementos f
 | Persistência e consistência | RF21; RNF04–RNF06 | P01–P09 | Verificação em P10–P13 |
 | Responsividade e acessibilidade | RNF02–RNF03 | Contratos de suporte nas etapas aplicáveis | P10–P13 |
 | Execução, publicação e ambientes | RNF01, RNF07–RNF08 | P00–P09 | P10–P13 |
+| Cobrança da plataforma | RF10, RF25–RF26; RNF08 | P15 | P15 (website); P12–P13 conforme recorte |
 
 Os requisitos não funcionais são transversais. A tabela indica concentração de responsabilidade e não autoriza adiar segurança ou testes até o fim.
 
@@ -441,7 +459,7 @@ A conclusão de uma etapa não significa a conclusão automática das etapas dep
 
 ## 8. Próxima ação
 
-P00–P09 e o incremento GW estão concluídos nos recortes documentados. M1–M5 atingidos no backend; a [verificação P09](verification/p09.md) consolida o aceite técnico local, seus resultados e limitações. P10 atingiu M6 no recorte local, conforme a [verificação P10](verification/p10.md); o cadastro com confirmação de contato e a revisão dos textos de cobrança (T10.22–T10.25) foram concluídos em 06/11/2026; provedor de SMS e texto definitivo dos termos ficam para decisão própria. A decisão 0021 aprovou P14, gestão de estúdios, como incremento futuro cuja prioridade relativa a P11–P13 ainda não foi definida. Aplicativos móveis (P11–P13), modelo de monetização e operação de produção permanecem pendentes.
+P00–P09 e o incremento GW estão concluídos nos recortes documentados. M1–M5 atingidos no backend; a [verificação P09](verification/p09.md) consolida o aceite técnico local, seus resultados e limitações. P10 atingiu M6 no recorte local, conforme a [verificação P10](verification/p10.md); o cadastro com confirmação de contato e a revisão dos textos de cobrança (T10.22–T10.25) foram concluídos em 06/11/2026; provedor de SMS e texto definitivo dos termos ficam para decisão própria. A decisão 0021 aprovou P14, gestão de estúdios, como incremento futuro cuja prioridade relativa a P11–P13 ainda não foi definida. A monetização foi definida na [decisão 0022](decisions/0022-monetization-pagarme.md) (taxa de 10% sobre a transação, Pagar.me e serviço Payments); suas propostas técnicas e pontos em aberto aguardam aprovação antes de P15. Aplicativos móveis (P11–P13) e operação de produção permanecem pendentes.
 
 GetMyProfile possui transporte autenticado, atualização controlada de nome, vínculo externo/interno e funções locais. Keycloak, Gateway e BFF estão integrados e verificados em P02. Os próximos fluxos continuam priorizando backend, com autorização própria em cada serviço.
 

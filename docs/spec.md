@@ -26,15 +26,15 @@ O produto é criado do zero no repositório InkLink-Platform, com SDD em docs/ e
 
 O backend utiliza .NET 10. Os canais previstos são website em React/React DOM, aplicativo iOS em React Native e aplicativo Android em React Native. Consomem contratos compatíveis, sem obrigação de lançamento simultâneo ou reaproveitamento de DOM/CSS no mobile. O backend tem prioridade; website e aplicativos seguem suas etapas próprias.
 
-Idioma de referência: português do Brasil. Moeda: reais. A plataforma terá cobrança, por taxa sobre a transação ou por assinatura; o modelo, o responsável no backend e o provedor serão definidos em decisão própria antes de qualquer implementação. Registros gerenciais de recebimento são distintos dessa cobrança.
+Idioma de referência: português do Brasil. Moeda: reais. A plataforma cobra 10% do valor de cada tatuagem, pago pelo cliente no aceite da proposta, com Pagar.me como provedor e o serviço Payments como responsável ([decisão 0022](decisions/0022-monetization-pagarme.md)); a implementação aguarda a aprovação das propostas e dos pontos em aberto dessa decisão (P15). Registros gerenciais de recebimento são distintos dessa cobrança.
 
 ## 3. Atores e permissões
 
 | Ator | Capacidades e limites |
 | --- | --- |
 | Visitante | Consulta informações públicas do catálogo e pode criar a própria conta (RF22), sem acesso a registros privados. |
-| Cliente / Client | Mantém favoritos, solicita orçamento, acompanha e aceita sua proposta, participa das próprias conversas e consulta suas reservas. |
-| Artista / Artist | Publica seu catálogo, apresenta propostas nos seus atendimentos, conversa com seus clientes, configura disponibilidade e confirma suas reservas. Registra seus lançamentos e conclusões de sessões, consultando indicadores próprios. |
+| Cliente / Client | Mantém favoritos, solicita orçamento, acompanha e aceita sua proposta (com pagamento pela plataforma, a partir de P15), participa das próprias conversas e consulta suas reservas. |
+| Artista / Artist | Publica seu catálogo, mantém sua conta de recebimento (a partir de P15), apresenta propostas nos seus atendimentos, conversa com seus clientes, configura disponibilidade e confirma suas reservas. Registra seus lançamentos e conclusões de sessões, consultando indicadores próprios. |
 | Operação administrativa | Cria contas no Keycloak e ativa Artist conforme a política inicial; não pressupõe painel administrativo completo. |
 | Chamador técnico | Usa identidade e escopos específicos para integrações autorizadas, sem herdar automaticamente permissões de usuário. |
 
@@ -56,6 +56,7 @@ A perspectiva cliente/artista altera apresentação e consultas permitidas, mas 
 | Conversa e mensagem | Messaging | Participantes, atendimento, autoria, conteúdo, data/hora, sequência e barreira local de escrita. |
 | Calendário, disponibilidade e reserva | Scheduling | Artista, fuso, intervalos, participantes e atendimento; reserva confirmada ocupa tempo sem sobreposição. |
 | Receita, custo e indicadores | Finance | Registros gerenciais e resultados por artista/período, separados da reserva e da cobrança da plataforma. |
+| Conta de recebimento, cobrança e divisão | Payments (decisão 0022, P15) | Recebedor do artista no provedor, cobrança do valor da proposta, taxa de 10% e parte do artista com snapshot da taxa, situação do pagamento, reembolsos e notificações do provedor. Sem dados de cartão nem dados bancários completos. |
 
 Relações entre contextos utilizam identificadores e contratos, sem acesso a bancos alheios ou entidades de domínio compartilhadas. Projeções têm origem e atualização identificadas. Snapshots preservam o contexto histórico; não substituem autorização nem prometem disponibilidade futura.
 
@@ -119,7 +120,7 @@ Após aceite, edição e nova proposta não fazem parte deste recorte. Aceitar v
 
 Criação de pedido e apresentação de proposta exigem Idempotency-Key UUID não vazio, por conta e operação. Mesmo conteúdo normalizado recupera o resultado original; conteúdo divergente com a mesma chave retorna conflito. A repetição de pedido é resolvida antes de consultar novamente Catalog. Proposta e aceite concorrentes são serializados em transação local.
 
-**Aceite:** participantes consultam o mesmo contexto e terceiros não o acessam; alteração posterior do catálogo não reescreve o snapshot. Aceite não gera reserva nem receita; sua relação com a cobrança depende do modelo de monetização.
+**Aceite:** participantes consultam o mesmo contexto e terceiros não o acessam; alteração posterior do catálogo não reescreve o snapshot. Aceite não gera reserva nem receita. Pela [decisão 0022](decisions/0022-monetization-pagarme.md), o aceite passará a depender do pagamento confirmado (RF25): a proposta fica em `PaymentPending` durante o pagamento e só chega a `Accepted` com a confirmação do serviço Payments. O comportamento implementado continua sendo o aceite direto até P15.
 
 O contrato vigente utiliza /api/v2/engagements. A v1 sinaliza retirada com 410 e orientação de migração, sem redirecionar escritas. Consultar o [guia de Atendimentos](development/engagements.md) e os [contratos de integração](contracts/p04-integrations.md).
 
@@ -327,6 +328,7 @@ P09 consolida regressão integrada, recuperação, ambiente e implantação inde
 | P11 / T11.01–T11.05 | Base React Native | Capacidades do primeiro incremento móvel | Pendente. |
 | P12 / T12.01–T12.04 | iOS | Recorte móvel aprovado | Pendente; depende de P11. |
 | P13 / T13.01–T13.04 | Android | Recorte móvel aprovado | Pendente; depende de P11, não de P12. |
+| P15 / T15.01–T15.06 | Cobrança da plataforma (Payments e Pagar.me) | RF10, RF25–RF26; RNF04, RNF08 | Pendente; depende da aprovação das propostas da decisão 0022 (T10.27). |
 
 M0–M5 estão atendidos nos recortes documentados do backend. As interfaces permanecem pendentes. As evidências vinculadas mantêm os resultados e limites de cada execução; contagens históricas não são somadas como se fossem uma nova suíte completa.
 
@@ -339,7 +341,7 @@ Permanecem para refinamento explícito:
 - Evolução operacional após P09: nuvem/produção, coleta e alertas, carga e novas versões de contrato, sem reabrir os resultados técnicos locais já verificados.
 - P10: publicação de produção (domínio, nuvem, R2 e operação) fica para a entrega operacional; a homologação local está concluída. Ferramentas, rotas, cache e transporte pelo BFF estão na decisão 0016; a página de login usa o fluxo do BFF conforme a decisão 0017; imagens e renovação de sessão, nas decisões 0018 e 0019.
 - P10: provedor de SMS de produção e texto definitivo dos termos de uso; a decisão 0020 entrega e-mail por SMTP, simulador de SMS só em Development/Testing e termos provisórios versionados.
-- Monetização: cobrança por transação ou por assinatura, responsável no backend, provedor e efeitos nos fluxos de proposta, aceite e finanças, em decisão própria.
+- Monetização: modelo (taxa de 10% sobre a transação), provedor (Pagar.me), responsável (Payments) e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Continuam em aberto, além da aprovação das propostas técnicas: reembolso, contestação, repasse, integração com Finance, aspectos fiscais e termos; avaliação do Stripe, reconciliação, estados e falhas, contratos e papel da InkLink na venda; efeitos em Agenda e encerramento, valor alterado depois do aceite e pagamento por fora; operação, escopo PCI, LGPD e limites de valor (pontos 1–22 da decisão).
 - P11–P13: Expo ou configuração nativa, compartilhamento de código, recorte funcional, testes e distribuição móvel, incluindo cadastro e confirmação de contato.
 - Upload, tratamento e armazenamento de mídia, moderação e exclusividade/reutilização de flashes.
 - Cancelamento, reagendamento e passagem por meia-noite fora do recorte P06.

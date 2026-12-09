@@ -1,6 +1,6 @@
 # Decisão 0009 — Atendimentos, propostas e aceite
 
-**Tarefas:** T04.01–T04.06. **Fluxo aprovado pelo responsável:** 02/11/2026.
+**Tarefas:** T04.01–T04.06. **Fluxo aprovado pelo responsável:** 02/11/2026. **Revisão:** a [decisão 0022](0022-monetization-pagarme.md) (09/12/2026) condiciona o aceite ao pagamento: a proposta só chega a `Accepted` com o pagamento confirmado pelo serviço Payments. O fluxo detalhado proposto (estado `PaymentPending` e eventos de Payments) aguarda aprovação e será implementado em P15; até lá, o aceite direto descrito aqui continua sendo o comportamento implementado. As demais regras desta decisão continuam valendo.
 
 ## Fluxo e limites
 

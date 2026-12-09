@@ -25,11 +25,13 @@ Nesta versão, o contrato descreve os conceitos, dados essenciais e comportament
 - **Tatuagem realizada:** trabalho do portfólio apresentado como exemplo de execução do artista.
 - **Flash:** desenho criado pelo tatuador que pode motivar uma solicitação de orçamento. Regras de exclusividade e reutilização poderão ser detalhadas posteriormente.
 - **Solicitação de orçamento:** pedido dirigido a um artista, com descrição da ideia, região do corpo e tamanho aproximado da tatuagem. Pode ter origem em um flash.
-- **Proposta:** condições apresentadas pelo artista para um atendimento, incluindo descrição e valor em reais. Seu aceite não confirma automaticamente um horário; a relação do aceite com a cobrança depende do modelo de monetização.
+- **Proposta:** condições apresentadas pelo artista para um atendimento, incluindo descrição e valor em reais. Seu aceite não confirma automaticamente um horário e só se conclui com o pagamento do valor total pela plataforma ([decisão 0022](decisions/0022-monetization-pagarme.md)).
 - **Atendimento ou serviço:** contexto de trabalho entre cliente e artista, ao qual se vinculam negociação, conversa e agendamento. Para o controle inicial do chat, os estados de referência são `ATIVO` e `ENCERRADO`.
 - **Conversa:** histórico de mensagens entre os participantes de um atendimento, com autoria e data/hora. Permanece consultável após o encerramento do serviço.
 - **Agendamento ou reserva:** intervalo associado a um cliente, um artista e um atendimento, com data, início, término e situação. Cancelamento e reagendamento poderão ser detalhados em revisões futuras.
-- **Resultado financeiro:** receitas registradas, custos, lucro estimado, margem, ticket médio e quantidade de clientes e sessões, com período de referência explícito. Os registros gerenciais lançados pelo artista são distintos de eventuais cobranças processadas pela plataforma.
+- **Resultado financeiro:** receitas registradas, custos, lucro estimado, margem, ticket médio e quantidade de clientes e sessões, com período de referência explícito. Os registros gerenciais lançados pelo artista são distintos das cobranças processadas pela plataforma.
+- **Cobrança e taxa da plataforma:** pagamento do valor total da proposta pelo cliente, feito pela plataforma no aceite, por Pix ou cartão de crédito à vista. O provedor divide o valor: 10% ficam com a InkLink como taxa, que também arca com as tarifas do provedor, e 90% vão para o artista ([decisão 0022](decisions/0022-monetization-pagarme.md)).
+- **Conta de recebimento (recebedor):** cadastro do artista no provedor de pagamento, com dados cadastrais, conta bancária e verificação de identidade, necessário para receber pagamentos.
 - **Moeda e idioma:** reais com formatação brasileira e interface em português do Brasil. A definição operacional de fuso horário será detalhada com o desenho da agenda.
 
 Páginas e áreas de referência:
@@ -115,7 +117,7 @@ A política inicial de P04 foi aprovada na [decisão 0009](decisions/0009-p04-en
 
 O artista deve apresentar uma proposta para o atendimento, e o cliente deve consultá-la e registrar seu aceite.
 
-**Critérios de aceite:** a proposta identifica o atendimento, sua descrição e o valor. O cliente consulta o pedido e a proposta do artista correto. O aceite exige confirmação explícita, fica vinculado àquela proposta e não afeta outros atendimentos. O aceite não ocupa um horário automaticamente; sua relação com a cobrança será definida no modelo de monetização. As duas partes conseguem consultar a situação da proposta associada ao atendimento.
+**Critérios de aceite:** a proposta identifica o atendimento, sua descrição e o valor. O cliente consulta o pedido e a proposta do artista correto. O aceite exige confirmação explícita, fica vinculado àquela proposta e não afeta outros atendimentos. O aceite não ocupa um horário automaticamente e só se conclui com o pagamento confirmado (RF25). As duas partes conseguem consultar a situação da proposta associada ao atendimento.
 
 ### RF11 — Listar conversas em página própria
 
@@ -173,7 +175,7 @@ Os indicadores devem utilizar definições explícitas e separar resultados real
 
 **Critérios de aceite:** uma base controlada verifica os cálculos de cada indicador. Recebimentos de R$ 4.000,00 e custos de R$ 940,00, por exemplo, produzem lucro estimado de R$ 3.060,00 e margem de 76,5%. Reservar ou concluir uma sessão não registra automaticamente seu recebimento. Sessões e recebimentos são considerados segundo suas respectivas datas e regras. Períodos vazios não geram divisões por zero. A interface informa a natureza estimada do lucro e os custos abrangidos.
 
-Os indicadores apoiam a gestão do artista. A política inicial de P08 está na [decisão 0014](decisions/0014-p08-finance.md): lançamentos manuais pelo artista, receitas vinculadas ao atendimento, custos gerais ou vinculados, correção por estorno integral e conclusão explícita de sessões por reserva. Esses registros são gerenciais e distintos da cobrança da plataforma, cujo modelo será definido.
+Os indicadores apoiam a gestão do artista. A política inicial de P08 está na [decisão 0014](decisions/0014-p08-finance.md): lançamentos manuais pelo artista, receitas vinculadas ao atendimento, custos gerais ou vinculados, correção por estorno integral e conclusão explícita de sessões por reserva. Esses registros são gerenciais e distintos da cobrança da plataforma (RF25 e [decisão 0022](decisions/0022-monetization-pagarme.md)); a eventual criação automática de receita a partir de pagamentos confirmados é ponto em aberto dessa decisão.
 
 ### RF18 — Consultar calendário e horários reservados
 
@@ -218,6 +220,18 @@ A conta deve comprovar o e-mail e o número de celular informados.
 A aplicação deve permitir que usuários com a função interna Admin gerenciem entidades públicas de estúdio e seus vínculos com perfis de artistas.
 
 **Critérios de aceite:** o painel web lista, cria e renomeia estúdios e permite associar/desassociar perfis públicos de artistas autorizados. O nome de cada estúdio associado aparece no perfil público do artista e pode ser usado nas sugestões de busca. Usuários Client ou Artist sem Admin não alteram estúdios nem vínculos, ainda que acessem diretamente uma rota; o backend verifica a função em cada operação de escrita. A função Admin é adicional, não substitui Client/Artist, e só é concedida por operação administrativa da Identity. O artista pode ter vários estúdios e cada estúdio pode ter vários artistas. O vínculo não escolhe local de atendimento: pedidos e reservas continuam ligados ao artista. Estúdios sem artistas associados não aparecem em perfis nem sugestões. A primeira entrega não expõe exclusão permanente ou página pública independente de estúdio.
+
+### RF25 — Pagar o atendimento ao aceitar a proposta
+
+O cliente deve pagar pela plataforma o valor total da proposta vigente para concluir o aceite, conforme a [decisão 0022](decisions/0022-monetization-pagarme.md).
+
+**Critérios de aceite:** o pagamento aceita Pix e cartão de crédito à vista. O valor cobrado é o da proposta registrada no backend, nunca um valor enviado pela interface. Cada pagamento confirmado é dividido em 10% para a InkLink e 90% para o artista, com a soma igual ao total; as tarifas do provedor ficam com a InkLink. Enquanto o pagamento está pendente, a proposta não pode ser substituída; recusa ou expiração devolvem a proposta à situação anterior e permitem nova tentativa, com no máximo uma cobrança ativa por proposta. O aceite só se conclui com o pagamento confirmado pelo provedor e continua sem reservar horário. Cliente e artista consultam a situação do pagamento (aguardando, pago, recusado ou expirado); o artista vê o valor total, a taxa e a sua parte, sem dados de pagamento do cliente. Dados de cartão não passam pelos servidores da InkLink. Notificações repetidas ou forjadas não alteram a situação. Reembolso, contestação e repasse seguem os pontos em aberto da decisão 0022.
+
+### RF26 — Cadastrar a conta de recebimento do artista
+
+O artista deve cadastrar sua conta de recebimento no provedor de pagamento antes de apresentar propostas.
+
+**Critérios de aceite:** somente o próprio artista inicia o cadastro e consulta sua situação (pendente, em análise, ativa, recusada ou suspensa). A verificação de identidade segue o fluxo do provedor. A InkLink não guarda dados bancários completos e não os registra em logs. Sem conta de recebimento ativa, a apresentação de proposta é recusada com mensagem explícita; a indisponibilidade do serviço de pagamentos não cria proposta.
 
 ## 4. Requisitos não funcionais
 
@@ -279,7 +293,7 @@ A fundação será aceita após revisão deste documento pelo responsável do pr
 
 O roteiro de referência inclui: criar uma conta e confirmar e-mail e celular; descobrir um artista; pesquisar com sugestões e filtros; consultar portfólio e flashes; favoritar; solicitar orçamento; apresentar e aceitar uma proposta; abrir conversas pela listagem; enviar mensagens nas perspectivas de cliente e artista; encerrar o serviço; consultar o histórico bloqueado; iniciar novo atendimento por agendamento; consultar indicadores e verificar reservas e conflitos no calendário.
 
-Esta versão estabelece a fundação do produto: implementação independente em React para web, React Native para iOS e Android e backend .NET 10, descoberta e pesquisa de artistas, portfólio e flashes, negociação, conversas vinculadas ao atendimento e gestão do artista. A plataforma terá cobrança, por taxa sobre a transação ou por assinatura; o modelo, o responsável no backend e o provedor serão definidos em decisão própria antes de qualquer implementação.
+Esta versão estabelece a fundação do produto: implementação independente em React para web, React Native para iOS e Android e backend .NET 10, descoberta e pesquisa de artistas, portfólio e flashes, negociação, conversas vinculadas ao atendimento e gestão do artista. A plataforma cobra uma taxa de 10% sobre o valor de cada tatuagem paga pela plataforma, com o Pagar.me como provedor e o serviço Payments como responsável no backend, conforme a [decisão 0022](decisions/0022-monetization-pagarme.md); a implementação depende da aprovação das propostas e dos pontos em aberto dessa decisão.
 
 A fundação aprovada em P00 está registrada nas [decisões de organização](decisions/0001-organization.md), [persistência](decisions/0002-persistence.md), [autenticação](decisions/0003-authentication.md), [ferramentas](decisions/0004-tooling.md) e [convenções de API](decisions/0005-api-conventions.md). Permanecem para refinamento incremental os modelos de dados, endpoints específicos, versões e configurações operacionais, disponibilidade, infraestrutura de produção e políticas de negócio ainda não definidas. Esses detalhes serão especificados conforme as próximas etapas exigirem, sem reabrir implicitamente as escolhas aprovadas. Uma mudança nessa base exige atualização explícita da decisão correspondente.
 
