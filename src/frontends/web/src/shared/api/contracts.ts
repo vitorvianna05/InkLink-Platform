@@ -90,7 +90,8 @@ export interface ArtworkInput {
 
 // Engagements
 export type EngagementState = 'Negotiating' | 'Agreed' | 'Closing' | 'Closed';
-export type ProposalState = 'Pending' | 'Superseded' | 'Accepted';
+/** PaymentPending (P15): proposta reservada por uma cobrança ativa; não pode ser substituída. */
+export type ProposalState = 'Pending' | 'PaymentPending' | 'Superseded' | 'Accepted';
 
 export interface FlashSnapshot {
   id: Uuid;
@@ -280,4 +281,117 @@ export interface Dashboard {
   generatedAt: Instant;
   currency: string;
   conversationBasis: string;
+}
+
+// Payments (P15, contracts/p15-payments.md). Valores em reais com duas casas decimais.
+export type PaymentMethod = 'pix' | 'card';
+export type ChargeStatus = 'processing' | 'pending' | 'paid' | 'refused' | 'expired' | 'canceled' | 'failed' | 'refunded' | 'disputed';
+export type ChargeFailureReason = 'cardDeclined' | 'insufficientFunds' | 'authenticationFailed' | 'expired' | 'canceled' | 'providerError';
+
+export interface ChargeAmount {
+  total: number;
+  platformFee: number;
+  artistShare: number;
+  currency: string;
+}
+
+export interface Charge {
+  id: Uuid;
+  engagementId: Uuid;
+  proposalId: Uuid;
+  method: PaymentMethod;
+  status: ChargeStatus;
+  amount: ChargeAmount;
+  /** Taxa aplicada nesta cobrança em pontos-base (1000 = 10%). */
+  feeBasisPoints: number;
+  /** Somente para o cliente; o artista recebe null. */
+  pix: { copyPaste: string; expiresAt: Instant } | null;
+  /** Somente para o cliente: bandeira e quatro últimos dígitos informados pelo provedor. */
+  card: { brand: string; lastFourDigits: string } | null;
+  failureReason: ChargeFailureReason | null;
+  createdAt: Instant;
+  paidAt: Instant | null;
+}
+
+export interface ChargeInput {
+  engagementId: Uuid;
+  proposalId: Uuid;
+  method: PaymentMethod;
+  /** Token do componente de tokenização; nunca o número do cartão. */
+  cardToken: string | null;
+}
+
+export type CardTokenizationKind = 'pagarme' | 'simulated';
+
+export interface PaymentsConfiguration {
+  minimumAmount: number;
+  maximumAmount: number;
+  currency: string;
+  feeBasisPoints: number;
+  /** Módulo de tokenização do canal e chave pública do provedor (nunca a secreta). */
+  cardTokenization: { kind: CardTokenizationKind; publicKey: string | null };
+}
+
+export type RecipientStatus = 'notStarted' | 'pending' | 'inReview' | 'active' | 'refused' | 'suspended';
+export type DocumentType = 'cpf' | 'cnpj';
+
+export interface Recipient {
+  status: RecipientStatus;
+  canReceive: boolean;
+  documentType: DocumentType | null;
+  bankAccount: { bank: string; lastFourDigits: string } | null;
+  verificationUrl: string | null;
+  verificationExpiresAt: Instant | null;
+  updatedAt: Instant | null;
+}
+
+export interface RecipientAddress {
+  street: string;
+  number: string;
+  complement: string | null;
+  neighborhood: string;
+  city: string;
+  state: string;
+  zipCode: string;
+}
+
+export interface RecipientRepresentative {
+  name: string;
+  document: string;
+  email: string;
+  phone: string;
+  birthdate: LocalDate;
+  monthlyIncome: number;
+  occupation: string;
+}
+
+export interface RecipientBankAccount {
+  holderName: string;
+  bank: string;
+  branch: string;
+  branchDigit: string | null;
+  account: string;
+  accountDigit: string | null;
+  type: 'checking' | 'savings';
+}
+
+export interface RecipientInput {
+  documentType: DocumentType;
+  document: string;
+  name: string;
+  tradingName: string | null;
+  email: string;
+  phone: string;
+  birthdate: LocalDate | null;
+  monthlyIncome: number | null;
+  annualRevenue: number | null;
+  occupation: string | null;
+  address: RecipientAddress;
+  representative: RecipientRepresentative | null;
+  bankAccount: RecipientBankAccount;
+}
+
+export interface VerificationLink {
+  verificationUrl: string;
+  expiresAt: Instant;
 }

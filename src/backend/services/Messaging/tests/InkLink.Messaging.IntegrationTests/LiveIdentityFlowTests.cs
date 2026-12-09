@@ -84,7 +84,7 @@ public sealed class LiveIdentityFlowTests
             var proposalResponse = await PostAsync(artistEngagements, $"/api/v2/engagements/{engagement.Id}/proposals", new ProposalInput("Arte", 450));
             Assert.Equal(HttpStatusCode.Created, proposalResponse.StatusCode);
             var proposal = (await proposalResponse.Content.ReadFromJsonAsync<ProposalView>())!;
-            Assert.Equal(HttpStatusCode.OK, (await aliceEngagements.PutAsync($"/api/v2/engagements/{engagement.Id}/proposals/{proposal.Id}/acceptance", null)).StatusCode);
+            await InkLink.Engagements.IntegrationTests.PaymentAcceptance.AcceptAsync(publisher.Services, engagement.Id, proposal.Id, engagement.ClientId);
             var agreed = (await alice.GetFromJsonAsync<ConversationView>(path))!;
             Assert.Equal("Agreed", agreed.EngagementState); Assert.False(agreed.WritingBlocked);
             using var gateway = fixture.Base.Gateway().WithWebHostBuilder(builder => builder.UseSetting("Gateway:MessagingAddress", "http://messaging.test/")

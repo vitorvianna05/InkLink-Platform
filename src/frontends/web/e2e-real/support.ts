@@ -57,3 +57,54 @@ export async function login(page: Page, actor: keyof typeof smoke.users) {
   await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
   await page.keyboard.press('Escape');
 }
+
+/** CPF sintético válido (dígitos verificadores calculados), gerado a cada execução. */
+export function syntheticCpf(): string {
+  const base = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  if (base.every((digit) => digit === base[0])) base[8] = (base[8] + 1) % 10;
+  const check = (digits: number[]) => {
+    const sum = digits.reduce((total, digit, i) => total + digit * (digits.length + 1 - i), 0);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  const first = check(base);
+  return [...base, first, check([...base, first])].join('');
+}
+
+/**
+ * Conta de recebimento do artista sintético (P15). Com o provedor simulado, o cadastro fica ativo na
+ * criação (conta diferente de 0000001); execuções anteriores podem já tê-lo criado.
+ */
+export async function ensureRecipient(page: Page) {
+  const current = (await api(page, 'GET', '/api/v1/payments/recipients/me')).json as { status: string };
+  if (current.status !== 'notStarted') {
+    expect(current.status).toBe('active');
+    return;
+  }
+  await page.goto('/estudio');
+  const section = page.locator('#conta-de-recebimento');
+  await section.getByRole('button', { name: 'Cadastrar conta de recebimento' }).click();
+  const fields: [string, string][] = [
+    ['CPF', syntheticCpf()],
+    ['Nome completo', 'Artista Sintético P15'],
+    ['E-mail', 'artista.p15@example.test'],
+    ['Telefone com DDD', '11987654321'],
+    ['Data de nascimento', '1990-05-10'],
+    ['Renda mensal (R$)', '5000'],
+    ['Profissão', 'Tatuador'],
+    ['CEP', '01001000'],
+    ['Rua', 'Rua Sintética'],
+    ['Número', '100'],
+    ['Bairro', 'Centro'],
+    ['Cidade', 'São Paulo'],
+    ['Nome do titular da conta', 'Artista Sintético P15'],
+    ['Código do banco', '341'],
+    ['Agência', '1234'],
+    ['Conta', '123456'],
+    ['Dígito da conta', '7'],
+  ];
+  for (const [label, value] of fields) await section.getByLabel(label, { exact: true }).fill(value);
+  await section.getByLabel('UF', { exact: true }).selectOption('SP');
+  await section.getByRole('button', { name: 'Enviar cadastro' }).click();
+  await expect(section.getByText('Ativa', { exact: true })).toBeVisible();
+}

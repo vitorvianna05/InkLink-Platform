@@ -28,8 +28,13 @@ export function useEngagements(perspective: Perspective, enabled = true) {
   return useQuery({ queryKey: engagementKeys.list(perspective), enabled, queryFn: ({ signal }) => listAll(perspective, signal) });
 }
 
-export function useEngagement(id: string) {
-  return useQuery({ queryKey: engagementKeys.detail(id), queryFn: ({ signal }) => getJson<Engagement>(`/api/v3/engagements/${id}`, { signal }) });
+/** refetchInterval: usado enquanto o aceite ou a liberação da proposta dependem de eventos do Payments. */
+export function useEngagement(id: string, options: { refetchInterval?: number | false } = {}) {
+  return useQuery({
+    queryKey: engagementKeys.detail(id),
+    queryFn: ({ signal }) => getJson<Engagement>(`/api/v3/engagements/${id}`, { signal }),
+    refetchInterval: options.refetchInterval ?? false,
+  });
 }
 
 export function useProposals(id: string) {
@@ -70,16 +75,8 @@ export function usePresentProposal(id: string) {
   });
 }
 
-export function useAcceptProposal(id: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (proposalId: string) => request<Proposal>(`/api/v2/engagements/${id}/proposals/${proposalId}/acceptance`, { method: 'PUT' }).then((r) => r.data),
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: ['engagements'] });
-      void client.invalidateQueries({ queryKey: ['conversations'] });
-    },
-  });
-}
+// O aceite direto (PUT .../acceptance) foi retirado na P15 e responde 410: o aceite é concluído pelo
+// pagamento confirmado (POST /api/v1/payments/charges, em features/payments).
 
 /** Solicita o encerramento: 200 = concluído; 202 = processo pendente acompanhado pelo lifecycle. */
 export function useCloseEngagement(id: string) {

@@ -1,6 +1,6 @@
 # Contratos de Pagamentos — P15
 
-**Situação:** proposta, conforme o ponto 13 da [decisão 0022](../decisions/0022-monetization-pagarme.md); aguarda aprovação. Nenhuma das rotas abaixo existe ainda. Segue as convenções da [decisão 0005](../decisions/0005-api-conventions.md) e o envelope de eventos da [decisão 0010](../decisions/0010-p05-messaging.md).
+**Situação:** aprovado em 09/12/2026 com o ponto 13 da [decisão 0022](../decisions/0022-monetization-pagarme.md); implementado em P15. Segue as convenções da [decisão 0005](../decisions/0005-api-conventions.md) e o envelope de eventos da [decisão 0010](../decisions/0010-p05-messaging.md).
 
 ## Fronteiras e identidade
 
@@ -22,7 +22,7 @@ As duas rotas técnicas ficam apenas nos hosts dos serviços, sem encaminhamento
 
 - Os contratos expõem valores em reais com duas casas decimais e `currency: "BRL"`, como as propostas. Internamente, Payments guarda centavos inteiros.
 - Toda cobrança expõe `total`, `platformFee` e `artistShare`, com `platformFee + artistShare = total`, e `feeBasisPoints` (1000 = 10%), a taxa aplicada naquela cobrança.
-- Limites de valor mínimo e máximo dependem do ponto 22 da decisão.
+- Limites da cobrança (ponto 22): mínimo de R$ 100,00 e máximo de R$ 9.999.999,99, o limite da proposta. Engagements recusa propostas novas abaixo do mínimo com 400 no campo `amount`, para que toda proposta vigente possa ser paga.
 
 ## Estados da cobrança
 
@@ -47,13 +47,58 @@ As duas rotas técnicas ficam apenas nos hosts dos serviços, sem encaminhamento
 
 Rotas em `/api/v1/payments`, publicadas pelo Gateway; o website as usa pelo BFF, com CSRF nas escritas. Escritas exigem `Idempotency-Key` UUID, com o escopo e as regras da decisão 0005.
 
+### Configuração do canal
+
+**GET `/api/v1/payments/configuration`** — qualquer usuário autenticado. 200 com `minimumAmount`, `maximumAmount`, `currency`, `feeBasisPoints` e `cardTokenization` (`kind` e `publicKey`). `kind` indica o módulo de tokenização do canal (`pagarme` ou, só em Development e Testing, `simulated`) e `publicKey` é a chave pública do provedor, nunca a secreta. É a única exceção à regra de não expor o provedor, porque o canal precisa carregar o componente de tokenização correspondente (seção "Portabilidade para o Stripe" da decisão).
+
 ### Recebedor do artista
 
 | Rota | Regras |
 | --- | --- |
 | GET `/api/v1/payments/recipients/me` | Somente Artist. 200 com `status` (`notStarted`, `pending`, `inReview`, `active`, `refused` ou `suspended`), `canReceive`, `bankAccount` mascarado (banco e quatro últimos dígitos) e `updatedAt`. Artista sem cadastro recebe `notStarted`. |
 | POST `/api/v1/payments/recipients/me` | Somente Artist. Envia documento (CPF ou CNPJ), dados cadastrais e conta bancária exigidos pelo provedor, validados no backend. 201 com a mesma representação do GET e, quando o provedor exigir, `verificationUrl` de curta duração. Repetição com a mesma chave devolve o resultado original; cadastro já existente: 409 `payments.recipient_already_exists`. |
-| POST `/api/v1/payments/recipients/me/verification-link` | Somente Artist com recebedor em `pending` ou `inReview`. 200 com nova `verificationUrl` e `expiresAt`. |
+| POST `/api/v1/payments/recipients/me/verification-link` | Somente Artist com recebedor em `pending` ou `inReview`. 200 com nova `verificationUrl` e `expiresAt`. Outra situação: 409 `payments.recipient_verification_unavailable`. |
+
+Representação (GET e POST):
+
+```json
+{
+  "status": "active",
+  "canReceive": true,
+  "documentType": "cpf",
+  "bankAccount": { "bank": "341", "lastFourDigits": "4567" },
+  "verificationUrl": null,
+  "verificationExpiresAt": null,
+  "updatedAt": "2026-12-09T15:00:00Z"
+}
+```
+
+`documentType`, `bankAccount` e `updatedAt` são `null` em `notStarted`. `verificationUrl` só é preenchida na resposta do POST quando o provedor exige verificação.
+
+Corpo do POST (pontuação em documento, telefone e CEP é aceita e removida):
+
+```json
+{
+  "documentType": "cpf",
+  "document": "12345678909",
+  "name": "Nome completo ou razão social",
+  "tradingName": null,
+  "email": "artista@example.com",
+  "phone": "11987654321",
+  "birthdate": "1990-05-10",
+  "monthlyIncome": 5000.00,
+  "annualRevenue": null,
+  "occupation": "Tatuador",
+  "address": { "street": "Rua A", "number": "100", "complement": null, "neighborhood": "Centro", "city": "São Paulo", "state": "SP", "zipCode": "01001000" },
+  "representative": null,
+  "bankAccount": { "holderName": "Nome completo", "bank": "341", "branch": "1234", "branchDigit": null, "account": "123456", "accountDigit": "7", "type": "checking" }
+}
+```
+
+- `cpf`: exige `birthdate` (maior de idade), `monthlyIncome` e `occupation`.
+- `cnpj`: exige `annualRevenue` e `representative` (`name`, `document` com CPF, `email`, `phone`, `birthdate`, `monthlyIncome` e `occupation`), que usa o mesmo endereço; `tradingName` é opcional.
+- A conta bancária pertence ao titular do documento informado; `type` é `checking` ou `savings`.
+- Validação no backend: dígitos verificadores de CPF e CNPJ, telefone com DDD (10 ou 11 dígitos), CEP com 8 dígitos, UF válida, banco com 3 dígitos, agência com até 4 dígitos, conta com até 13 dígitos e dígitos verificadores com até 2 caracteres.
 
 Os dados bancários e o documento completos são repassados ao provedor e não são devolvidos em nenhuma resposta nem registrados em logs.
 
@@ -111,6 +156,15 @@ Os dados bancários e o documento completos são repassados ao provedor e não s
 **GET `/api/v1/payments/charges?engagementId={id}`** — participantes; paginação por cursor da decisão 0005, ordem decrescente de criação.
 
 **POST `/api/v1/payments/charges/{chargeId}/cancellation`** — somente o cliente, com a cobrança em `pending`. Cancela no provedor e libera a proposta, para trocar o meio de pagamento. Cobrança já paga: 409 `payments.charge_not_cancelable`.
+
+### Simulador (somente Development e Testing)
+
+Com `Payments:Provider = Simulated`, que só é aceito em Development e Testing, o adaptador simulado substitui o provedor:
+
+- **Cartão:** o módulo simulado do canal gera tokens `sim_<bandeira>_<quatro últimos dígitos>`, sem enviar o número do cartão a lugar nenhum. Final `0002` é recusado (`cardDeclined`), `0051` é recusado por saldo (`insufficientFunds`), `3220` fica em `pending` aguardando autenticação; os demais são pagos na criação.
+- **Recebedor:** fica `active` na criação; conta bancária com número `0000001` fica `pending` e exige o link de verificação.
+- **POST `/api/v1/payments/simulator/charges/{chargeId}/outcome`** — somente o cliente da cobrança, com corpo `{ "outcome": "paid" | "expired" }`. Gera uma notificação simulada que percorre o mesmo caminho das notificações reais (Inbox e reconsulta). A rota não é mapeada fora de Development e Testing nem com outro provedor.
+
 
 ## Notificações do provedor
 
@@ -184,4 +238,5 @@ Engagements conclui o aceite apenas se a proposta estiver em `PaymentPending` co
 
 - **Aceite direto:** PUT `/api/v2/engagements/{id}/proposals/{proposalId}/acceptance` passa a responder 410 `engagements.direct_acceptance_retired`, indicando POST `/api/v1/payments/charges`.
 - **Estado `PaymentPending`:** aparece nas representações de proposta (v2) e de atendimento (v3) e em `proposalState` do contrato técnico `scheduling-context`. Agenda o trata como proposta não aceita (ponto 15). O website é o único consumidor público e migra junto; os aplicativos móveis ainda não existem. Por isso não há período de coexistência, como na retirada da escrita por URL da decisão 0018.
-- **Apresentação de proposta:** passa a responder 409 `engagements.artist_cannot_receive` quando o recebedor do artista não está ativo, e 503 quando Payments está indisponível.
+- **Apresentação de proposta:** passa a responder 409 `engagements.artist_cannot_receive` quando o recebedor do artista não está ativo, 409 `engagements.proposal_payment_in_progress` quando a proposta vigente está em `PaymentPending`, 400 no campo `amount` abaixo de R$ 100,00 e 503 `engagements.payments_unavailable` quando Payments está indisponível.
+- **Encerramento:** POST `/api/v2/engagements/{id}/closure` responde 409 `engagements.payment_pending` enquanto a proposta vigente estiver em `PaymentPending` (ponto 16).

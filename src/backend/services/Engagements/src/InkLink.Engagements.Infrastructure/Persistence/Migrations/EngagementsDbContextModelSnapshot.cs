@@ -67,6 +67,9 @@ namespace InkLink.Engagements.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<Guid?>("PaymentChargeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RequestFingerprint")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -246,6 +249,34 @@ namespace InkLink.Engagements.Infrastructure.Persistence.Migrations
                     b.HasIndex("PublishedAt", "CreatedAt");
 
                     b.ToTable("outbox", "engagements");
+                });
+
+            modelBuilder.Entity("InkLink.Engagements.Infrastructure.Persistence.PaymentInbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChargeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChargeId");
+
+                    b.ToTable("payment_inbox", "engagements");
                 });
 
             modelBuilder.Entity("InkLink.Engagements.Infrastructure.Persistence.ReservationInbox", b =>

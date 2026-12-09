@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { antiforgery, api, login, smoke, submitCredentials } from './support';
+import { antiforgery, api, ensureRecipient, login, smoke, submitCredentials } from './support';
 
 const origin = 'https://localhost:5173';
 const zone = 'America/Sao_Paulo';
@@ -40,7 +40,7 @@ async function openEngagement(page: Page, path: string) {
   await expect(page.locator('main h1').first()).toBeVisible();
 }
 
-test('cliente e artista completam proposta, reserva, conflito, encerramento recusado, sessão, lançamento e encerramento pelo website', async ({ browser }) => {
+test('cliente e artista completam proposta, pagamento, reserva, conflito, encerramento recusado, sessão, lançamento e encerramento pelo website', async ({ browser }) => {
   test.setTimeout(10 * 60_000);
   const client = await signedPage(browser, 'client');
   const artist = await signedPage(browser, 'artist');
@@ -57,16 +57,37 @@ test('cliente e artista completam proposta, reserva, conflito, encerramento recu
   await expect(client).toHaveURL(/\/atendimentos\/[0-9a-f-]{36}$/);
   const engagement = client.url().split('/').pop()!;
 
-  // 2. Proposta do artista e aceite explícito do cliente.
+  // 2. Conta de recebimento ativa (P15), proposta do artista e "Aceitar e pagar" com Pix pelo cliente.
+  //    O adaptador simulado do Payments gera o Pix; o simulador confirma o pagamento pelo mesmo caminho
+  //    das notificações, e o aceite chega a Engagements por evento.
+  await ensureRecipient(artist);
   await openEngagement(artist, `/estudio/atendimentos/${engagement}`);
   await artist.getByLabel('Descrição', { exact: true }).fill('Sessão única com desenho exclusivo');
   await artist.getByLabel('Valor (R$)', { exact: true }).fill('450');
   await artist.getByRole('button', { name: 'Enviar proposta' }).click();
   await expect(artist.getByText('Proposta enviada ao cliente.')).toBeVisible();
   await openEngagement(client, `/atendimentos/${engagement}`);
-  await client.getByRole('button', { name: 'Aceitar proposta' }).click();
-  await client.getByRole('dialog', { name: 'Confirmar o aceite?' }).getByRole('button', { name: 'Confirmar aceite' }).click();
+  await client.getByRole('button', { name: 'Aceitar e pagar' }).click();
+  const checkout = client.getByRole('dialog', { name: 'Aceitar e pagar' });
+  await checkout.getByRole('radio', { name: /Pix/ }).check();
+  await checkout.getByRole('button', { name: /Confirmar e gerar Pix/ }).click();
+  const waiting = client.getByRole('heading', { name: 'Pague com Pix para concluir o aceite' });
+  await expect(waiting).toBeVisible();
+  await expect(client.getByRole('img', { name: /QR Code do Pix/ })).toBeVisible();
+  // Recarregar consulta a situação no backend: a cobrança continua pendente e a proposta reservada.
+  await client.reload();
+  await expect(waiting).toBeVisible();
+  await expect(client.getByText('Aguardando pagamento').first()).toBeVisible();
+  await client.getByRole('button', { name: 'Simular pagamento confirmado' }).click();
+  await expect(client.getByText(/A proposta está aceita/)).toBeVisible({ timeout: 60_000 });
   await expect(client.getByText('Proposta aceita').first()).toBeVisible();
+  // O artista vê a situação e a divisão (10% de taxa), sem dados de pagamento do cliente.
+  await openEngagement(artist, `/estudio/atendimentos/${engagement}`);
+  const payment = artist.locator('section').filter({ has: artist.getByRole('heading', { name: 'Pagamento do cliente' }) });
+  await expect(payment.getByText('Pago', { exact: true })).toBeVisible();
+  await expect(payment.getByText('R$ 45,00')).toBeVisible();
+  await expect(payment.getByText('R$ 405,00')).toBeVisible();
+  await expect(artist.getByText(/copia e cola/i)).toHaveCount(0);
 
   // 3. Reserva de um minuto no futuro próximo, como na regressão P09, e conflito no mesmo intervalo.
   const startAt = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 2 * 60_000);

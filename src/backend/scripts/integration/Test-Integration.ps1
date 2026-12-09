@@ -50,16 +50,19 @@ function Verify-PreservedData {param($Data)
     $history=Invoke-Api client Get ('/api/v1/conversations/'+$Data.oldConversation+'/messages')
     Check ($history.items.Count -eq 2) 'Closed conversation retains both messages'
     $null=Invoke-Api other Get ('/api/v1/finance/entries/'+$Data.receipt) -Expected @(403)
+    $charge=Invoke-Api client Get ('/api/v1/payments/charges/'+$Data.charge)
+    Check ($charge.status -eq 'paid' -and $charge.amount.platformFee -eq 45 -and $charge.amount.artistShare -eq 405) 'Paid charge and its split survive service publication'
+    $null=Invoke-Api other Get ('/api/v1/payments/charges/'+$Data.charge) -Expected @(404)
 }
 New-Item -ItemType Directory -Force -Path "$IntegrationRoot/contracts"|Out-Null
-$prefixes=@{identity=@('/api/v1/profiles','/api/v1/registration');catalog=@('/api/v1/artists','/api/v1/favorites','/api/v2/artists');engagements=@('/api/v2/engagements');messaging=@('/api/v1/conversations');scheduling=@('/api/v1/scheduling');finance=@('/api/v1/finance')}
+$prefixes=@{identity=@('/api/v1/profiles','/api/v1/registration');catalog=@('/api/v1/artists','/api/v1/favorites','/api/v2/artists');engagements=@('/api/v2/engagements');messaging=@('/api/v1/conversations');scheduling=@('/api/v1/scheduling');finance=@('/api/v1/finance');payments=@('/api/v1/payments')}
 foreach($service in $prefixes.Keys){
     $doc=Invoke-RestMethod "https://localhost:5291/swagger/documents/$service.json" -TimeoutSec 15
     Check ($doc.servers[0].url -eq '/') "$service OpenAPI uses Gateway origin"
     foreach($path in $doc.paths.PSObject.Properties.Name){Check ($path -notmatch '/internal/' -and @($prefixes[$service]|Where-Object {$path.StartsWith($_,[StringComparison]::Ordinal)}).Count -gt 0) "$service OpenAPI excludes private contracts"}
     [IO.File]::WriteAllText("$IntegrationRoot/contracts/$service.json",($doc|ConvertTo-Json -Depth 100))
 }
-Write-Host 'Six public OpenAPI contracts verified.'
+Write-Host 'Seven public OpenAPI contracts verified.'
 if($VerifyOnly){
     $data=Get-Content "$IntegrationRoot/smoke.json" -Raw|ConvertFrom-Json
     Verify-PreservedData $data
@@ -96,6 +99,11 @@ $null=Invoke-Api client Put ('/api/v1/favorites/'+$artist.id) -Expected @(204)
 $favorites=Invoke-Api client Get '/api/v1/favorites'
 Check ($favorites.items.Count -eq 1) 'Favorite is persisted'
 $null=Invoke-Api '' Get '/api/v1/finance/dashboard' -Expected @(401)
+# Recebedor do artista (decisão 0022): sem recebedor ativo não há proposta nem cobrança.
+$recipient=@{documentType='cpf';document='529.982.247-25';name="Artista $run";email=($script:Users.artist+'@example.test');phone='(11) 98765-4321';birthdate='1990-05-10';monthlyIncome=5000;occupation='Tatuador';address=@{street='Rua Sintética';number='100';neighborhood='Centro';city='São Paulo';state='SP';zipCode='01001-000'};bankAccount=@{holderName="Artista $run";bank='341';branch='1234';account='123456';accountDigit='7';type='checking'}}
+$registered=Invoke-Api artist Post '/api/v1/payments/recipients/me' $recipient @(201)
+Check ($registered.canReceive -and $registered.status -eq 'active') 'Artist recipient is active in the simulated provider'
+$null=Invoke-Api client Get '/api/v1/payments/recipients/me' -Expected @(403)
 $null=Invoke-Api client Get '/api/v1/finance/entries?from=2026-01-01&to=2026-01-02' -Expected @(403)
 $first=$null
 try{
@@ -120,7 +128,16 @@ Check ($history.items.Count -eq 2 -and @($history.items|Where-Object body -eq $c
 Check (@($history.items.authorId|Select-Object -Unique).Count -eq 2) 'Both participant authors are preserved'
 $next=Invoke-Api client Post '/api/v2/engagements' @{artistId=$artist.id;idea='Retorno sintético';bodyRegion='Braço';approximateSizeCm=10} @(201)
 $proposal=Invoke-Api artist Post ('/api/v2/engagements/'+$next.id+'/proposals') @{description='Sessão sintética';amount=450} @(201)
-$null=Invoke-Api client Put ('/api/v2/engagements/'+$next.id+'/proposals/'+$proposal.id+'/acceptance') -Expected @(200)
+$null=Invoke-Api client Put ('/api/v2/engagements/'+$next.id+'/proposals/'+$proposal.id+'/acceptance') -Expected @(410)
+# Aceite pelo pagamento (P15): Pix simulado, notificação pelo Inbox, evento pelo RabbitMQ e conclusão no Engagements.
+$charge=Invoke-Api client Post '/api/v1/payments/charges' @{engagementId=$next.id;proposalId=$proposal.id;method='pix'} @(201)
+Check ($charge.status -eq 'pending' -and $charge.amount.total -eq 450 -and $charge.amount.platformFee -eq 45 -and $charge.amount.artistShare -eq 405 -and $charge.pix.copyPaste) 'Pix charge splits 10% for the platform'
+Check ((Invoke-Api client Get ('/api/v2/engagements/'+$next.id+'/proposals/'+$proposal.id)).state -eq 'PaymentPending') 'Proposal is held while the charge is pending'
+$null=Invoke-Api artist Post ('/api/v2/engagements/'+$next.id+'/proposals') @{description='Substituta';amount=500} @(409)
+$null=Invoke-Api client Post ('/api/v1/payments/simulator/charges/'+$charge.id+'/outcome') @{outcome='paid'} @(204)
+Wait-Condition {(Invoke-Api client Get ('/api/v1/payments/charges/'+$charge.id)).status -eq 'paid'} 'Provider notification confirms the charge'
+Wait-Condition {(Invoke-Api client Get ('/api/v2/engagements/'+$next.id)).state -eq 'Agreed'} 'Paid event completes the acceptance through RabbitMQ'
+Check ($null -eq (Invoke-Api artist Get ('/api/v1/payments/charges/'+$charge.id)).pix) 'Artist never receives the client payment details'
 Wait-Condition {$null -ne (Find-Conversation $next.id)} 'Return has a separate conversation'
 $return=Find-Conversation $next.id
 $null=Invoke-Api client Post ('/api/v1/conversations/'+$return.id+'/messages') @{body='Antes da reserva'} @(409)
@@ -147,13 +164,13 @@ Check ($repeat.id -eq $receipt.id) 'Repeated receipt does not duplicate cash'
 $null=Invoke-Api artist Post '/api/v1/finance/entries' @{kind='Cost';description='Custo sintético';amount=940;effectiveDate=$day} @(201)
 $summary=Invoke-Api artist Get ("/api/v1/finance/dashboard?from=$day&to=$to")
 Check ($summary.completedSessions -eq 1 -and $summary.clientsServed -eq 1 -and $summary.averageSessionValue -eq 450 -and $summary.scheduledReservations -eq 0) 'Completed session indicators use authoritative operational data'
-$data=@{users=$script:Users;receipt=$receipt.id;oldConversation=$old.id;newConversation=$return.id;engagement=$next.id;reservation=$reservation.id;from=$day;to=$to;traceId=$script:Trace;verifiedAt=[DateTimeOffset]::UtcNow;checks=$script:Checks}
+$data=@{users=$script:Users;receipt=$receipt.id;charge=$charge.id;oldConversation=$old.id;newConversation=$return.id;engagement=$next.id;reservation=$reservation.id;from=$day;to=$to;traceId=$script:Trace;verifiedAt=[DateTimeOffset]::UtcNow;checks=$script:Checks}
 Verify-PreservedData ([pscustomobject]$data)
 foreach($file in Get-ChildItem -LiteralPath $IntegrationRoot -File|Where-Object {$_.Extension -in '.log','.error'}){
     Check (!(Select-String -LiteralPath $file.FullName -SimpleMatch $canary -Quiet)) 'Logs exclude private message content'
     Check (!(Select-String -LiteralPath $file.FullName -SimpleMatch $queryCanary -Quiet)) 'Logs exclude private query values'
 }
-foreach($service in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Gateway'){
+foreach($service in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Payments','Gateway'){
     Check (Select-String -LiteralPath "$IntegrationRoot/$service.log" -SimpleMatch $script:Trace -Quiet) "$service request logs retain the distributed trace"
 }
 [IO.File]::WriteAllText("$IntegrationRoot/smoke.json",($data|ConvertTo-Json -Depth 15))

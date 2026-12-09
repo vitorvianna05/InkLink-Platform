@@ -120,7 +120,7 @@ Após aceite, edição e nova proposta não fazem parte deste recorte. Aceitar v
 
 Criação de pedido e apresentação de proposta exigem Idempotency-Key UUID não vazio, por conta e operação. Mesmo conteúdo normalizado recupera o resultado original; conteúdo divergente com a mesma chave retorna conflito. A repetição de pedido é resolvida antes de consultar novamente Catalog. Proposta e aceite concorrentes são serializados em transação local.
 
-**Aceite:** participantes consultam o mesmo contexto e terceiros não o acessam; alteração posterior do catálogo não reescreve o snapshot. Aceite não gera reserva nem receita. Pela [decisão 0022](decisions/0022-monetization-pagarme.md), o aceite passará a depender do pagamento confirmado (RF25): a proposta fica em `PaymentPending` durante o pagamento e só chega a `Accepted` com a confirmação do serviço Payments. O comportamento implementado continua sendo o aceite direto até P15.
+**Aceite:** participantes consultam o mesmo contexto e terceiros não o acessam; alteração posterior do catálogo não reescreve o snapshot. Aceite não gera reserva nem receita. Pela [decisão 0022](decisions/0022-monetization-pagarme.md), o aceite passará a depender do pagamento confirmado (RF25): a proposta fica em `PaymentPending` durante o pagamento e só chega a `Accepted` com a confirmação do serviço Payments. O aceite direto é retirado em P15 (410 `engagements.direct_acceptance_retired`).
 
 O contrato vigente utiliza /api/v2/engagements. A v1 sinaliza retirada com 410 e orientação de migração, sem redirecionar escritas. Consultar o [guia de Atendimentos](development/engagements.md) e os [contratos de integração](contracts/p04-integrations.md).
 
@@ -328,7 +328,7 @@ P09 consolida regressão integrada, recuperação, ambiente e implantação inde
 | P11 / T11.01–T11.05 | Base React Native | Capacidades do primeiro incremento móvel | Pendente. |
 | P12 / T12.01–T12.04 | iOS | Recorte móvel aprovado | Pendente; depende de P11. |
 | P13 / T13.01–T13.04 | Android | Recorte móvel aprovado | Pendente; depende de P11, não de P12. |
-| P15 / T15.01–T15.06 | Cobrança da plataforma (Payments e Pagar.me) | RF10, RF25–RF26; RNF04, RNF08 | Pendente; depende da aprovação das propostas da decisão 0022 (T10.27). |
+| P15 / T15.01–T15.06 | Cobrança da plataforma (Payments e Pagar.me) | RF10, RF25–RF26; RNF04, RNF08 | Em implementação; propostas da decisão 0022 aprovadas em 09/12/2026 (T10.27). |
 
 M0–M5 estão atendidos nos recortes documentados do backend. As interfaces permanecem pendentes. As evidências vinculadas mantêm os resultados e limites de cada execução; contagens históricas não são somadas como se fossem uma nova suíte completa.
 
@@ -341,7 +341,7 @@ Permanecem para refinamento explícito:
 - Evolução operacional após P09: nuvem/produção, coleta e alertas, carga e novas versões de contrato, sem reabrir os resultados técnicos locais já verificados.
 - P10: publicação de produção (domínio, nuvem, R2 e operação) fica para a entrega operacional; a homologação local está concluída. Ferramentas, rotas, cache e transporte pelo BFF estão na decisão 0016; a página de login usa o fluxo do BFF conforme a decisão 0017; imagens e renovação de sessão, nas decisões 0018 e 0019.
 - P10: provedor de SMS de produção e texto definitivo dos termos de uso; a decisão 0020 entrega e-mail por SMTP, simulador de SMS só em Development/Testing e termos provisórios versionados.
-- Monetização: modelo (taxa de 10% sobre a transação), provedor (Pagar.me), responsável (Payments) e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Continuam em aberto, além da aprovação das propostas técnicas: reembolso, contestação, repasse, integração com Finance, aspectos fiscais e termos; avaliação do Stripe, reconciliação, estados e falhas, contratos e papel da InkLink na venda; efeitos em Agenda e encerramento, valor alterado depois do aceite e pagamento por fora; operação, escopo PCI, LGPD e limites de valor (pontos 1–22 da decisão).
+- Monetização: modelo (taxa de 10% sobre a transação), provedor (Pagar.me), responsável (Payments) e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Propostas técnicas aprovadas em 09/12/2026, com os pontos 2 (proposta inicial), 10–17, 20 e 22. Continuam em aberto: reembolso, repasse, integração com Finance, aspectos fiscais, termos, antifraude, contratação, aplicativos, pagamento por fora, operação e LGPD (pontos 1, 3–9, 18, 19 e 21 da decisão).
 - P11–P13: Expo ou configuração nativa, compartilhamento de código, recorte funcional, testes e distribuição móvel, incluindo cadastro e confirmação de contato.
 - Upload, tratamento e armazenamento de mídia, moderação e exclusividade/reutilização de flashes.
 - Cancelamento, reagendamento e passagem por meia-noite fora do recorte P06.

@@ -18,7 +18,17 @@ const kindLabels: Record<string, string> = { Close: 'Encerramento', Activate: 'A
 const errorLabels: Record<string, string> = {
   'scheduling.future_reservations': 'Há sessões com término futuro. O encerramento só é possível depois delas.',
   'engagements.future_reservations': 'Há sessões com término futuro. O encerramento só é possível depois delas.',
+  'engagements.payment_pending': 'Há um pagamento em andamento para a proposta vigente.',
 };
+
+/** Recusa síncrona do encerramento (POST closure). */
+function closeErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'engagements.payment_pending')
+    return 'Há um pagamento em andamento para a proposta vigente. O encerramento fica disponível depois que ele for confirmado, cancelado ou expirar.';
+  if (error instanceof ApiError && error.status === 409) return 'Não foi possível encerrar agora. Verifique se há sessões futuras agendadas.';
+  const { title, detail } = describeError(error);
+  return `${title} ${detail}`;
+}
 
 /**
  * Encerramento e novo atendimento (P07): distingue processo pendente de encerramento
@@ -96,9 +106,7 @@ export function LifecycleSection({ engagement, perspective }: { engagement: Enga
       )}
       {close.isError && (
         <p className="notice error" role="alert">
-          {close.error instanceof ApiError && close.error.status === 409
-            ? 'Não foi possível encerrar agora. Verifique se há sessões futuras agendadas.'
-            : `${describeError(close.error).title} ${describeError(close.error).detail}`}
+          {closeErrorMessage(close.error)}
         </p>
       )}
 
@@ -107,7 +115,7 @@ export function LifecycleSection({ engagement, perspective }: { engagement: Enga
           As mensagens continuarão armazenadas para consulta, mas novos envios serão bloqueados para as duas partes. Para conversar novamente, será necessário um novo pedido e
           uma nova reserva confirmada pelo artista.
         </p>
-        <p className="muted">O encerramento não depende de aprovação da outra parte e é recusado se houver sessões com término futuro.</p>
+        <p className="muted">O encerramento não depende de aprovação da outra parte e é recusado se houver sessões com término futuro ou pagamento em andamento.</p>
         <button
           type="button"
           className="button red full"

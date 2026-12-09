@@ -39,34 +39,79 @@ public sealed class NegotiationTests
         Assert.Equal(1, engagement.Revision);
     }
 
+    private static (Engagement Engagement, Proposal Proposal, Guid Charge) Held()
+    {
+        var e = New(); var p = Offer(e); e.Present(p, null); var charge = Guid.CreateVersion7();
+        e.HoldForPayment(p, charge);
+        return (e, p, charge);
+    }
+
     [Fact]
-    public void Replacement_preserves_history_and_prevents_accepting_old_proposal()
+    public void Replacement_preserves_history_and_prevents_paying_old_proposal()
     {
         var e = New(); var first = Offer(e); var second = Offer(e);
         e.Present(first, null); e.Present(second, first);
         Assert.Equal(ProposalState.Superseded, first.State);
         Assert.Equal(second.Id, e.CurrentProposalId);
-        Assert.Throws<InvalidOperationException>(() => e.Accept(first, DateTimeOffset.UtcNow));
-        e.Accept(second, DateTimeOffset.UtcNow);
+        var error = Assert.Throws<InvalidOperationException>(() => e.HoldForPayment(first, Guid.CreateVersion7()));
+        Assert.Equal("engagements.proposal_not_payable", error.Message);
+        var charge = Guid.CreateVersion7();
+        e.HoldForPayment(second, charge);
+        Assert.True(e.CompletePayment(second, charge, DateTimeOffset.UtcNow));
         Assert.Equal(ProposalState.Accepted, second.State);
         Assert.Equal(EngagementState.Agreed, e.State);
     }
 
     [Fact]
-    public void Acceptance_is_idempotent_and_freezes_negotiation()
+    public void Hold_blocks_replacement_other_charges_and_closure_until_released()
     {
-        var e = New(); var p = Offer(e); e.Present(p, null);
-        var now = EngagementRules.Instant(DateTimeOffset.UtcNow); e.Accept(p, now); var revision = e.Revision;
-        e.Accept(p, now.AddDays(1));
-        Assert.Equal(now, p.AcceptedAt); Assert.Equal(revision, e.Revision);
-        Assert.Throws<InvalidOperationException>(() => e.Present(Offer(e), p));
+        var (e, p, charge) = Held();
+        var revision = e.Revision;
+        Assert.Equal(ProposalState.PaymentPending, p.State);
+        Assert.True(e.IsPaymentPending);
+        e.HoldForPayment(p, charge);
+        Assert.Equal(revision, e.Revision);
+        Assert.Equal("engagements.proposal_payment_in_progress", Assert.Throws<InvalidOperationException>(() => e.HoldForPayment(p, Guid.CreateVersion7())).Message);
+        Assert.Equal("engagements.proposal_payment_in_progress", Assert.Throws<InvalidOperationException>(() => e.Present(Offer(e), p)).Message);
+        Assert.Equal("engagements.payment_pending", Assert.Throws<InvalidOperationException>(e.BeginClosing).Message);
+        Assert.False(e.ReleasePayment(p, Guid.CreateVersion7()));
+        Assert.Equal(ProposalState.PaymentPending, p.State);
+        Assert.True(e.ReleasePayment(p, charge));
+        Assert.False(e.ReleasePayment(p, charge));
+        Assert.Equal(ProposalState.Pending, p.State);
+        Assert.False(e.IsPaymentPending);
+        e.Present(Offer(e), p);
+        Assert.Equal(ProposalState.Superseded, p.State);
     }
 
     [Fact]
-    public void Accepting_other_engagement_does_not_modify_current_one()
+    public void Payment_completes_acceptance_once_with_paid_instant_and_freezes_negotiation()
+    {
+        var (e, p, charge) = Held();
+        var paidAt = EngagementRules.Instant(DateTimeOffset.UtcNow);
+        Assert.True(e.CompletePayment(p, charge, paidAt));
+        var revision = e.Revision;
+        Assert.False(e.CompletePayment(p, charge, paidAt.AddDays(1)));
+        Assert.Equal(paidAt, p.AcceptedAt); Assert.Equal(revision, e.Revision);
+        Assert.Equal(EngagementState.Agreed, e.State);
+        Assert.False(e.ReleasePayment(p, charge));
+        Assert.Throws<InvalidOperationException>(() => e.Present(Offer(e), p));
+        Assert.Throws<InvalidOperationException>(() => e.CompletePayment(p, Guid.CreateVersion7(), paidAt));
+    }
+
+    [Fact]
+    public void Payment_without_matching_hold_is_a_contract_error()
+    {
+        var e = New(); var p = Offer(e); e.Present(p, null);
+        Assert.Throws<InvalidOperationException>(() => e.CompletePayment(p, Guid.CreateVersion7(), DateTimeOffset.UtcNow));
+        Assert.Equal(ProposalState.Pending, p.State);
+    }
+
+    [Fact]
+    public void Holding_other_engagement_does_not_modify_current_one()
     {
         var e = New(); var other = New(); var p = Offer(other); other.Present(p, null);
-        Assert.Throws<InvalidOperationException>(() => e.Accept(p, DateTimeOffset.UtcNow));
+        Assert.Throws<InvalidOperationException>(() => e.HoldForPayment(p, Guid.CreateVersion7()));
         Assert.Equal(EngagementState.Negotiating, e.State);
         Assert.Equal(ProposalState.Pending, p.State);
     }

@@ -50,7 +50,7 @@ internal sealed class EngagementInputSchemaTransformer : IOpenApiSchemaTransform
         else
         {
             Text(schema, "description", 4000);
-            Number(schema, "amount", "9999999.99", "Positive proposal amount in BRL; does not charge or reserve a time slot.");
+            Number(schema, "amount", "9999999.99", "Proposal amount in BRL, at least 100.00 so it can be paid; the client accepts by paying it in Payments.", "100");
         }
         return Task.CompletedTask;
     }
@@ -64,10 +64,10 @@ internal sealed class EngagementInputSchemaTransformer : IOpenApiSchemaTransform
         property.Description = "Nonblank text. Leading/trailing whitespace is trimmed; maximum length applies to the input before trimming.";
     }
 
-    private static void Number(OpenApiSchema schema, string field, string maximum, string description)
+    private static void Number(OpenApiSchema schema, string field, string maximum, string description, string minimum = "0.01")
     {
         if (schema.Properties?[field] is not OpenApiSchema property) return;
-        property.Minimum = "0.01";
+        property.Minimum = minimum;
         property.Maximum = maximum;
         property.MultipleOf = 0.01m;
         property.Description = description + " At most two decimal places.";

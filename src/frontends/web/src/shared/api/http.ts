@@ -8,6 +8,8 @@ export interface ProblemDetails {
   detail?: string;
   traceId?: string;
   errors?: Record<string, string[]>;
+  /** Membros de extensão do contrato (por exemplo, `activeChargeId` em `payments.charge_in_progress`). */
+  extensions?: Record<string, unknown>;
 }
 
 /** Falha HTTP já interpretada a partir de application/problem+json. */
@@ -16,6 +18,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly traceId?: string;
   readonly fieldErrors: Record<string, string[]>;
+  readonly extensions: Record<string, unknown>;
 
   constructor(problem: ProblemDetails) {
     super(problem.title ?? problem.code);
@@ -24,6 +27,13 @@ export class ApiError extends Error {
     this.code = problem.code;
     this.traceId = problem.traceId;
     this.fieldErrors = problem.errors ?? {};
+    this.extensions = problem.extensions ?? {};
+  }
+
+  /** Membro de extensão textual do Problem Details, quando presente. */
+  extension(name: string): string | undefined {
+    const value = this.extensions[name];
+    return typeof value === 'string' ? value : undefined;
   }
 
   /** Sessão ausente ou expirada no BFF. */
@@ -73,12 +83,14 @@ export function resetCsrfToken(): void {
   csrfToken = null;
 }
 
+const problemMembers = new Set(['type', 'status', 'code', 'title', 'detail', 'instance', 'traceId', 'errors']);
+
 async function toApiError(response: Response): Promise<ApiError> {
-  let problem: Partial<ProblemDetails> = {};
+  let problem: Partial<ProblemDetails> & Record<string, unknown> = {};
   const type = response.headers.get('Content-Type') ?? '';
   if (type.includes('json')) {
     try {
-      problem = (await response.json()) as Partial<ProblemDetails>;
+      problem = (await response.json()) as Partial<ProblemDetails> & Record<string, unknown>;
     } catch {
       problem = {};
     }
@@ -90,6 +102,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     detail: problem.detail,
     traceId: problem.traceId ?? response.headers.get('X-Trace-Id') ?? undefined,
     errors: problem.errors,
+    extensions: Object.fromEntries(Object.entries(problem).filter(([name]) => !problemMembers.has(name))),
   });
 }
 

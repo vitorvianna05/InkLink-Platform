@@ -49,8 +49,12 @@ function Requests() {
                     {engagement.currentProposal && ` · proposta de ${money(engagement.currentProposal.amount)}`}
                   </p>
                 </div>
-                <span className={statusTone(engagement.state)}>
-                  {engagement.state === 'Negotiating' && !engagement.currentProposal ? 'Aguardando proposta' : engagementStateLabel(engagement.state)}
+                <span className={engagement.currentProposal?.state === 'PaymentPending' ? 'status amber' : statusTone(engagement.state)}>
+                  {engagement.state === 'Negotiating' && !engagement.currentProposal
+                    ? 'Aguardando proposta'
+                    : engagement.state === 'Negotiating' && engagement.currentProposal?.state === 'PaymentPending'
+                      ? 'Aguardando pagamento'
+                      : engagementStateLabel(engagement.state)}
                 </span>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>

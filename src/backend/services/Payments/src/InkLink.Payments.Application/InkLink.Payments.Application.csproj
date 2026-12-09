@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../InkLink.Payments.Domain/InkLink.Payments.Domain.csproj" />
+  </ItemGroup>
+</Project>

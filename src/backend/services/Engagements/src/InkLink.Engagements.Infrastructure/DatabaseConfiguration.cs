@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IEngagementStore, EfEngagementStore>();
         services.AddScoped<InkLink.Engagements.Application.Scheduling.ISchedulingContextStore, EfSchedulingContextStore>();
         services.AddScoped<InkLink.Engagements.Application.Scheduling.IReservationReceiptStore, EfReservationReceiptStore>();
+        services.AddScoped<InkLink.Engagements.Application.Payments.IPaymentReceiptStore, EfPaymentReceiptStore>();
         services.AddHealthChecks().AddCheck<EngagementsReadinessCheck>("engagements-database", tags: ["ready"]);
         return services;
     }

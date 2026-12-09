@@ -30,8 +30,11 @@ internal static class NegotiationEndpointExtensions
             manage.ListProposalsAsync(id, limit, cursor, cancellationToken)).RequireEngagementsAccount().Produces<Page<ProposalView>>().WithErrors();
         group.MapGet("/{id:guid}/proposals/{proposalId:guid}", (Guid id, Guid proposalId, ManageEngagements manage, CancellationToken cancellationToken) =>
             manage.ReadProposalAsync(id, proposalId, cancellationToken)).RequireEngagementsAccount().Produces<ProposalView>().WithErrors();
-        group.MapPut("/{id:guid}/proposals/{proposalId:guid}/acceptance", (Guid id, Guid proposalId, ManageEngagements manage, CancellationToken cancellationToken) =>
-            manage.AcceptAsync(id, proposalId, cancellationToken)).RequireEngagementsAccount().Produces<ProposalView>().WithErrors();
+        // O aceite passa a acontecer com o pagamento no Payments (decisão 0022): a rota direta foi retirada sem coexistência.
+        group.MapPut("/{id:guid}/proposals/{proposalId:guid}/acceptance", (Guid id, Guid proposalId) => Results.Problem(statusCode: 410,
+            title: "Direct acceptance was retired. Accept and pay the proposal with POST /api/v1/payments/charges.",
+            extensions: new Dictionary<string, object?> { ["code"] = "engagements.direct_acceptance_retired" }))
+            .RequireEngagementsAccount().ProducesProblem(410).WithErrors();
         var v3 = endpoints.MapGroup("/api/v3/engagements").WithTags("Engagements v3");
         v3.MapPost("", async (RequestInput input, HttpContext http, ManageEngagements manage, CancellationToken ct) =>
         {

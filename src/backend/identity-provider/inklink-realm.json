@@ -113,6 +113,22 @@
       }
     },
     {
+      "name": "payments.recipient-status.read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "description": "Read whether an artist can receive payments"
+    },
+    {
+      "name": "engagements.payment-hold.write",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "description": "Hold or release a proposal while it is being paid"
+    },
+    {
       "name": "inklink.contact",
       "protocol": "openid-connect",
       "attributes": {
@@ -332,7 +348,8 @@
         "catalog.engagement-context.read",
         "messaging.conversation.block",
         "scheduling.engagement.freeze",
-        "messaging.conversation.lifecycle"
+        "messaging.conversation.lifecycle",
+        "payments.recipient-status.read"
       ],
       "protocolMappers": [
         {
@@ -491,6 +508,46 @@
       "webOrigins": [
         "http://127.0.0.1:5191",
         "http://localhost:5191"
+      ]
+    },
+    {
+      "clientId": "inklink-payments",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${INKLINK_PAYMENTS_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "optionalClientScopes": [
+        "engagements.payment-hold.write"
+      ],
+      "protocolMappers": [
+        {
+          "name": "inklink audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "inklink-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "inklink actor",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "inklink_actor",
+            "claim.value": "service",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile"
       ]
     }
   ],

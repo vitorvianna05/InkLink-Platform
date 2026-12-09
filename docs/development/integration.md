@@ -15,7 +15,7 @@ dotnet build InkLink.Platform.slnx --configuration Release --no-restore --warnas
 ./src/backend/scripts/integration/Test-Integration.ps1
 ~~~
 
-Initialize gera credenciais novas preservadas nas reexecuções, certificados exportados, importação do realm e Compose derivado da fonte existente. Inicia dependências e aplica as sete migrações de contexto com owner distinto do runtime; não usa migração automática na inicialização dos serviços. O projeto Compose é inklink-integration, com rede e volumes próprios. Arquivos ficam em artifacts/integration, ignorado pelo Git; não compartilhar esse diretório, pois contém segredos/certificados. Não depende de localStorage ou dados do protótipo.
+Initialize gera credenciais novas preservadas nas reexecuções, certificados exportados, importação do realm e Compose derivado da fonte existente. Inicia dependências e aplica as oito migrações de contexto com owner distinto do runtime; não usa migração automática na inicialização dos serviços. O projeto Compose é inklink-integration, com rede e volumes próprios. Arquivos ficam em artifacts/integration, ignorado pelo Git; não compartilhar esse diretório, pois contém segredos/certificados. Não depende de localStorage ou dados do protótipo.
 
 | Componente | HTTPS/porta local |
 | --- | --- |
@@ -25,14 +25,15 @@ Initialize gera credenciais novas preservadas nas reexecuções, certificados ex
 | Messaging | https://localhost:5295 |
 | Scheduling | https://localhost:5296 |
 | Finance | https://localhost:5297 |
+| Payments (provedor simulado, [guia](payments.md)) | https://localhost:5298 |
 | Gateway / Swagger | https://localhost:5291/swagger |
 | BFF | https://localhost:5292/bff/login |
 | Keycloak | https://localhost:5289 |
-| PostgreSQL: Identity/BFF/Catalog/Engagements/Messaging/Scheduling/Finance | 55329–55335, somente loopback |
+| PostgreSQL: Identity/BFF/Catalog/Engagements/Messaging/Scheduling/Finance/Payments | 55329–55336, somente loopback |
 | RabbitMQ | 5773, somente loopback |
 | Armazenamento de objetos (SeaweedFS, S3) | http://127.0.0.1:5288, somente loopback; leitura pelo navegador em https://localhost:5173/media ([guia](object-storage.md)) |
 
-Todos os oito hosts e as chamadas HTTP entre eles usam o certificado confiável. Bancos/broker são dependências locais em rede/loopback; esta entrega não afirma TLS de produção para PostgreSQL/AMQP. Desenvolvimento permanece nas portas e volumes anteriores. Hosts são publicados individualmente em releases próprias e recebem configuração por ambiente, sem gravar seus segredos no User Secrets de desenvolvimento.
+Todos os nove hosts e as chamadas HTTP entre eles usam o certificado confiável. Bancos/broker são dependências locais em rede/loopback; esta entrega não afirma TLS de produção para PostgreSQL/AMQP. Desenvolvimento permanece nas portas e volumes anteriores. Hosts são publicados individualmente em releases próprias e recebem configuração por ambiente, sem gravar seus segredos no User Secrets de desenvolvimento.
 
 Start verifica se a porta está livre antes de iniciar e só aceita o health check quando PID, criação, assembly e proprietário do listener correspondem ao processo iniciado, conferindo novamente após a resposta HTTP. Falha remove o registro e encerra somente o processo próprio correspondente. Start registra somente processos que inicia. Reexecutar não reinicia um processo próprio ativo; não toma posse de processos existentes. Stop valida PID, criação e assembly antes de encerrar. Se outra aplicação usar uma porta reservada, não a mate para prosseguir; libere a porta conscientemente ou ajuste a configuração do ambiente em conjunto.
 
@@ -63,7 +64,7 @@ Com smoke completo e build Release atualizado:
 ./src/backend/scripts/integration/Test-Integration.ps1 -VerifyOnly
 ~~~
 
-O primeiro comando publica somente Finance, para apenas seu processo e verifica o novo host. Os outros sete PIDs/instantes/assemblies devem permanecer válidos; deployment.json registra o resultado. Se a inicialização falhar, tenta restaurar a release anterior. A verificação posterior autentica novamente as contas existentes, verifica os seis documentos e consulta recebimento, indicadores, bloqueio e isolamento preservados. post-deployment.json registra as verificações. Esta demonstração usa schema e contratos compatíveis; não é zero downtime e não resolve rollback de mudanças destrutivas.
+O primeiro comando publica somente Finance, para apenas seu processo e verifica o novo host. Os outros oito PIDs/instantes/assemblies devem permanecer válidos; deployment.json registra o resultado. Se a inicialização falhar, tenta restaurar a release anterior. A verificação posterior autentica novamente as contas existentes, verifica os seis documentos e consulta recebimento, indicadores, bloqueio e isolamento preservados. post-deployment.json registra as verificações. Esta demonstração usa schema e contratos compatíveis; não é zero downtime e não resolve rollback de mudanças destrutivas.
 
 Para rollback explícito de um binário compatível, manter a release anterior, parar somente o serviço pelo helper e iniciá-lo com Start-IntegrationService apontando para a release anterior registrada. Nunca apagar ou reverter bancos como consequência automática de rollback. A política geral de coexistência está nos [contratos](consumer-contracts.md).
 
@@ -100,6 +101,6 @@ No Windows/PowerShell 7, executar `./src/backend/scripts/tests/Test-IntegrationS
 
 ## Website conectado
 
-Após iniciar os oito hosts, executar `./src/frontends/web/scripts/Start-WebIntegration.ps1` na raiz para abrir o website em https://localhost:5173, consumindo o BFF isolado com TLS verificado. [Configuração, contas e roteiro real](web-integration.md). O script não muda os contratos das APIs nem configura infraestrutura de produção.
+Após iniciar os nove hosts, executar `./src/frontends/web/scripts/Start-WebIntegration.ps1` na raiz para abrir o website em https://localhost:5173, consumindo o BFF isolado com TLS verificado. [Configuração, contas e roteiro real](web-integration.md). O script não muda os contratos das APIs nem configura infraestrutura de produção.
 
-Start-Integration.ps1 também prepara a conta local master (Client + Artist) após os oito hosts ficarem disponíveis. A senha é gerada/preservada em artifacts/integration/master-account.json, ignorado pelo Git; [acesso e política](web-integration.md#conta-local-padrão). Não concede administração global nem cria usuário de produção.
+Start-Integration.ps1 também prepara a conta local master (Client + Artist) após os nove hosts ficarem disponíveis. A senha é gerada/preservada em artifacts/integration/master-account.json, ignorado pelo Git; [acesso e política](web-integration.md#conta-local-padrão). Não concede administração global nem cria usuário de produção.

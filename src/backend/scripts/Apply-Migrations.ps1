@@ -75,3 +75,13 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Finance migration failed.' }
     } finally { Pop-Location }
 } finally { $env:FinanceDatabase__ConnectionString = $previousFinanceConnection }
+
+$previousPaymentsConnection = $env:PaymentsDatabase__ConnectionString
+try {
+    $env:PaymentsDatabase__ConnectionString = 'Host=127.0.0.1;Port=54336;Database=inklink_payments;Username=inklink_payments_owner;Password=' + $settings.PAYMENTS_OWNER_PASSWORD
+    Push-Location $repoRoot
+    try {
+        dotnet ef database update --project src/backend/services/Payments/src/InkLink.Payments.Infrastructure --startup-project src/backend/services/Payments/src/InkLink.Payments.Infrastructure
+        if ($LASTEXITCODE -ne 0) { throw 'Payments migration failed.' }
+    } finally { Pop-Location }
+} finally { $env:PaymentsDatabase__ConnectionString = $previousPaymentsConnection }

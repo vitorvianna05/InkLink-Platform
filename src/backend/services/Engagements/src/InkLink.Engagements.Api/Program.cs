@@ -11,6 +11,7 @@ builder.Services.AddReservationConsumer(builder.Configuration, builder.Environme
 builder.Services.AddEngagementsAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddIdentityIntegration(builder.Configuration, builder.Environment);
 builder.Services.AddCatalogIntegration(builder.Configuration, builder.Environment);
+builder.Services.AddPaymentsIntegration(builder.Configuration, builder.Environment);
 builder.Services.AddEngagementsHttpContracts();
 builder.Services.AddEngagementsDocumentation();
 builder.Services.AddEngagementsOutbox(builder.Configuration, builder.Environment);
@@ -25,6 +26,7 @@ app.MapEngagementsHealth();
 app.MapEngagementsDocumentation();
 app.MapNegotiations();
 app.MapSchedulingContext();
+app.MapPaymentHold();
 app.MapEngagementLifecycle();
 app.Run();
 

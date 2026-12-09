@@ -9,7 +9,7 @@ Vite 7, React 19, TypeScript 5.9 estrito, react-router 7 (BrowserRouter), TanSta
 ```
 src/
   app/          rotas, layout e QueryClient
-  features/     session, catalog, engagements, messaging, scheduling, finance
+  features/     session, catalog, engagements, messaging, scheduling, finance, payments
   shared/       cliente HTTP (CSRF, idempotência, problem+json), contratos, formatação, datas, UI
   test/         MSW, fixtures e renderização com rotas
 e2e/            checagens visuais e de teclado no navegador
@@ -47,6 +47,13 @@ O servidor do Vite encaminha `/bff`, `/api`, `/signin-oidc` e `/signout-callback
 - Função Artist: `GET /api/v1/scheduling/artist-context` responde 200 para artistas e 403 para os demais. Não existe troca de personagens; a área Estúdio só aparece quando o backend confirma a função.
 - Escritas enviam `X-CSRF-TOKEN` obtido em `/bff/antiforgery`; `csrf.invalid` renova o token uma vez. Logout é `POST /bff/logout`.
 
+## Pagamentos (P15)
+
+- O cliente aceita a proposta por **Aceitar e pagar** ([contrato](../../../docs/contracts/p15-payments.md), [decisão 0022](../../../docs/decisions/0022-monetization-pagarme.md)); o aceite direto foi retirado (410). Pix mostra QR Code gerado no navegador (`qrcode-generator`), código copia e cola e validade; a situação é consultada a cada 3 s enquanto a cobrança está em processamento ou aguardando, e o aceite é confirmado consultando o atendimento até `Accepted`. Recarregar restaura a situação pela cobrança mais recente do atendimento; o navegador nunca presume sucesso.
+- Cartão: `src/features/payments/tokenization/` é o único lugar que conhece o componente do provedor. `configuration.cardTokenization.kind` escolhe `pagarme` (carrega `tokenizecard.js` com a chave pública da configuração) ou `simulated` (Development/Testing: gera `sim_<bandeira>_<final>` sem enviar dados do cartão). Somente o token segue em `POST /api/v1/payments/charges`; os campos do cartão não têm `name` nem ficam em estado React.
+- Com `simulated`, a página do atendimento mostra o controle **Somente desenvolvimento** para simular pagamento confirmado ou expiração (`POST /api/v1/payments/simulator/...`). Finais de cartão do simulador: 0002 e 0051 recusados, 3220 aguardando autenticação.
+- O artista vê a situação, o valor total, a taxa da plataforma e a sua parte no atendimento, e cadastra a conta de recebimento no Estúdio (`/estudio#conta-de-recebimento`), com o link de verificação de identidade aberto em nova aba.
+
 ## Verificar
 
 ```sh
@@ -67,6 +74,7 @@ PLAYWRIGHT_CHROMIUM_PATH=<chromium opcional> npm run e2e
 2. Fallback de SPA: qualquer caminho que não seja `/bff`, `/api`, `/media`, `/signin-oidc`, `/signout-callback-oidc` ou `/assets` responde `index.html`. Sem isso, recarregar `/mensagens/<id>` resulta em 404. Em `/assets`, arquivo ausente responde 404.
 3. `index.html` e rotas da SPA sem cache; arquivos existentes de `assets/*` com cache longo (nomes com hash).
 4. `/media` encaminhado ao armazenamento sem `Cookie`, `Authorization` e `X-Forwarded-Host` (este último invalida os endereços assinados).
+5. `Content-Security-Policy` (T15.04): scripts só do site e de `https://checkout.pagar.me`; conexões só do site e da API de tokens do provedor (`https://api.mundipagg.com`, para onde o `tokenizecard.js` envia o cartão, e `https://api.pagar.me`); imagens do site, `data:`, `blob:` e da bandeira (`https://checkout.mundipagg.com`); estilos e fontes do Google Fonts; `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` e `frame-ancestors 'none'`. Nada inline. `INKLINK_CSP_IMG_SOURCES` acrescenta origens de imagem (domínio público do R2, imagens externas legadas do catálogo).
 
 A configuração de referência é `deploy/Caddyfile`. `scripts/Start-WebPublication.ps1` faz o build e a serve pelo Caddy no ambiente P09, e `scripts/Test-WebPublication.ps1` verifica as regras acima no build publicado. O roteiro `e2e-real` pode ser repetido contra o mesmo endereço. `npm run preview` (ou `Start-WebIntegration.ps1 -Preview` na P09) reproduz o proxy, mas não substitui a homologação pelo Caddy.
 

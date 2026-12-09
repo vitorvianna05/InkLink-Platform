@@ -10,13 +10,15 @@ interface DialogProps {
   wide?: boolean;
   /** Destino do foco quando o controle de origem não existe mais (por exemplo, um item de menu já fechado). */
   returnFocus?: () => HTMLElement | null;
+  /** Destino preferencial ao fechar, quando presente: o resultado da ação concluída no diálogo. */
+  closeFocus?: () => HTMLElement | null;
 }
 
 /**
  * Diálogo modal nativo: recebe o foco ao abrir, mantém o foco no próprio contexto
  * (showModal torna o restante da página inerte) e devolve o foco ao controle de origem.
  */
-export function Dialog({ open, title, eyebrow, onClose, children, wide, returnFocus }: DialogProps) {
+export function Dialog({ open, title, eyebrow, onClose, children, wide, returnFocus, closeFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const origin = useRef<Element | null>(null);
   const titleId = useId();
@@ -28,7 +30,7 @@ export function Dialog({ open, title, eyebrow, onClose, children, wide, returnFo
       origin.current = null;
       // body indica que o controle de origem já tinha sumido ao abrir (o menu fechou junto): usa o destino alternativo.
       const usable = previous instanceof HTMLElement && previous.isConnected && previous !== document.body;
-      const target = usable ? previous : (returnFocus?.() ?? null);
+      const target = closeFocus?.() ?? (usable ? previous : (returnFocus?.() ?? null));
       target?.focus();
     };
   });

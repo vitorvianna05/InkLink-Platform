@@ -34,8 +34,9 @@ public sealed class FinanceApiTests(FinanceFixture f)
         var response = await Post(customer, "/api/v2/engagements", new RequestInput(artist, "Projeto Finance", "Braço", 10));
         var e = (await response.Content.ReadFromJsonAsync<EngagementView>())!;
         var proposal = await Post(bob, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Sessão", amount));
+        Assert.Equal(HttpStatusCode.Created, proposal.StatusCode);
         var p = (await proposal.Content.ReadFromJsonAsync<ProposalView>())!;
-        Assert.Equal(HttpStatusCode.OK, (await customer.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null)).StatusCode);
+        await InkLink.Engagements.IntegrationTests.PaymentAcceptance.AcceptAsync(f.Base.Base.Engagements.Services, e.Id, p.Id, e.ClientId);
         return e;
     }
     private async Task Available(DateOnly day)

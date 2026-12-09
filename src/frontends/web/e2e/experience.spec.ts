@@ -68,10 +68,10 @@ test('sugestões funcionam só com teclado', async ({ page }) => {
 test('diálogo recebe o foco, mantém o contexto e devolve o foco ao fechar', async ({ page }) => {
   await mockBackend(page, 'client');
   await page.goto('/atendimentos/e1');
-  const open = page.getByRole('button', { name: 'Aceitar proposta' });
+  const open = page.getByRole('button', { name: 'Aceitar e pagar' });
   await open.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Confirmar o aceite?' });
+  const dialog = page.getByRole('dialog', { name: 'Aceitar e pagar' });
   await expect(dialog).toBeVisible();
   const focusedInside = await dialog.evaluate((node) => node.contains(document.activeElement));
   expect(focusedInside).toBe(true);
@@ -219,3 +219,122 @@ for (const role of ['client', 'artist'] as const) {
     await expect(page.getByRole('link', { name: 'Admin: estúdios' })).toHaveCount(0);
   });
 }
+
+// Pagamentos (P15, T15.04): aceitar e pagar, situação da cobrança e conta de recebimento.
+for (const width of widths) {
+  test(`aceitar e pagar com Pix ${width}px sem sobreposição e operável por teclado`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockBackend(page, 'client');
+    await page.goto('/atendimentos/e1');
+    const open = page.getByRole('button', { name: 'Aceitar e pagar' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Aceitar e pagar' });
+    await expect(dialog).toBeVisible();
+    const pix = dialog.getByRole('radio', { name: /Pix/ });
+    await expect(pix).toBeFocused();
+    await expect(pix).toBeChecked();
+    // As setas trocam o meio de pagamento; o formulário do cartão cabe no diálogo.
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog.getByRole('radio', { name: /Cartão de crédito/ })).toBeChecked();
+    await expect(dialog.getByLabel('Número do cartão')).toBeVisible();
+    expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/screens/${width}_pagamento-cartao.png` });
+    await page.keyboard.press('ArrowUp');
+    await expect(pix).toBeChecked();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: /Confirmar e gerar Pix/ })).toBeFocused();
+    const created = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/payments/charges'));
+    await page.keyboard.press('Enter');
+    const request = await created;
+    expect(request.headers()['x-csrf-token']).toBe('t');
+    expect(request.headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(request.postDataJSON()).toEqual({ engagementId: 'e1', proposalId: 'p1', method: 'pix', cardToken: null });
+    await expect(dialog).toBeHidden();
+    // O foco vai à situação do pagamento, que substitui o botão de origem.
+    await expect(page.getByRole('heading', { name: 'Pague com Pix para concluir o aceite' })).toBeFocused();
+    await expect(page.getByRole('img', { name: /QR Code do Pix/ })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Código Pix copia e cola')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Copiar código' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Cancelar e trocar meio de pagamento' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `test-results/screens/${width}_pagamento-pix.png`, fullPage: true });
+    // Simulador de desenvolvimento: o pagamento confirmado leva ao aceite concluído pelo backend.
+    await page.getByRole('button', { name: 'Simular pagamento confirmado' }).click();
+    await expect(page.getByText(/A proposta está aceita/)).toBeVisible({ timeout: 15_000 });
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test(`conta de recebimento ${width}px sem sobreposição e operável por teclado`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockBackend(page, 'artist', { recipient: 'notStarted' });
+    await page.goto('/estudio');
+    const section = page.locator('#conta-de-recebimento');
+    await expect(section.getByText('Não cadastrada')).toBeVisible();
+    const start = section.getByRole('button', { name: 'Cadastrar conta de recebimento' });
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(section.getByRole('heading', { name: 'Cadastrar conta de recebimento' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    const kind = section.getByLabel('Tipo de pessoa');
+    await expect(kind).toBeFocused();
+    await kind.selectOption('cnpj');
+    await expect(section.getByRole('group', { name: 'Representante legal' })).toBeVisible();
+    const submit = section.getByRole('button', { name: 'Enviar cadastro' });
+    await submit.focus();
+    await page.keyboard.press('Enter');
+    // Envio incompleto: o foco vai ao primeiro campo inválido, com a mensagem associada.
+    await expect(section.getByLabel('CNPJ')).toBeFocused();
+    await expect(section.getByLabel('CNPJ')).toHaveAttribute('aria-invalid', 'true');
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `test-results/screens/${width}_conta-recebimento.png`, fullPage: true });
+  });
+
+  test(`pagamento na visão do artista ${width}px mostra taxa e parte do artista sem sobreposição`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockBackend(page, 'artist', { charge: 'pending' });
+    await page.goto('/estudio/atendimentos/e1');
+    const summary = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Pagamento do cliente' }) });
+    await expect(summary.getByText('Taxa da plataforma (10%)')).toBeVisible();
+    await expect(summary.getByText('Parte do artista')).toBeVisible();
+    await expect(summary.getByText('R$ 405,00')).toBeVisible();
+    await expect(page.getByText(/copia e cola/i)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `test-results/screens/${width}_pagamento-artista.png`, fullPage: true });
+  });
+}
+
+test('cartão simulado por teclado: recusa com mensagem e nova tentativa sem enviar o número', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await mockBackend(page, 'client');
+  await page.goto('/atendimentos/e1');
+  await page.getByRole('button', { name: 'Aceitar e pagar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Aceitar e pagar' });
+  await dialog.getByRole('radio', { name: /Cartão de crédito/ }).check();
+  await dialog.getByLabel('Nome impresso no cartão').fill('JULIA VIEIRA');
+  await dialog.getByLabel('Número do cartão').fill('4000 0000 0000 0002');
+  await dialog.getByLabel('Mês').fill('12');
+  await dialog.getByLabel('Ano').fill('30');
+  await dialog.getByLabel('Código de segurança').fill('123');
+  const created = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/payments/charges'));
+  await page.keyboard.press('Enter');
+  const request = await created;
+  expect(request.postDataJSON()).toEqual({ engagementId: 'e1', proposalId: 'p1', method: 'card', cardToken: 'sim_visa_0002' });
+  expect(request.postData()).not.toContain('4000');
+  await expect(page.getByRole('heading', { name: 'Pagamento recusado' })).toBeFocused();
+  await expect(page.getByText(/O cartão foi recusado pelo banco emissor/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tentar pagar novamente' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('recarregar mantém a cobrança pendente consultada no backend', async ({ page }) => {
+  await mockBackend(page, 'client', { charge: 'pending' });
+  await page.goto('/atendimentos/e1');
+  await expect(page.getByRole('heading', { name: 'Pague com Pix para concluir o aceite' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Pague com Pix para concluir o aceite' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /QR Code do Pix/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aceitar e pagar' })).toHaveCount(0);
+});

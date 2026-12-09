@@ -35,6 +35,14 @@ internal static class GatewayProxyExtensions
             routes.Add(new RouteConfig { RouteId = "finance", ClusterId = "finance", Match = new RouteMatch { Path = "/api/v1/finance/{**remainder}" }, AuthorizationPolicy = "default" });
             clusters.AddBackendCluster("finance", configuration["Gateway:FinanceAddress"], environment);
         }
+        if (!string.IsNullOrWhiteSpace(configuration["Gateway:PaymentsAddress"]))
+        {
+            // Notificações do provedor (decisão 0022) chegam sem token do InkLink; o Payments verifica a autenticidade,
+            // limita o corpo e reconsulta o provedor antes de aplicar qualquer mudança.
+            routes.Add(new RouteConfig { RouteId = "payments-notifications", ClusterId = "payments", Order = 0, Match = new RouteMatch { Path = "/api/v1/payments/notifications/{provider}", Methods = ["POST"] }, AuthorizationPolicy = "anonymous" });
+            routes.Add(new RouteConfig { RouteId = "payments", ClusterId = "payments", Order = 1, Match = new RouteMatch { Path = "/api/v1/payments/{**remainder}" }, AuthorizationPolicy = "default" });
+            clusters.AddBackendCluster("payments", configuration["Gateway:PaymentsAddress"], environment);
+        }
         services.AddReverseProxy().LoadFromMemory(routes, clusters)
             .AddTransforms(context =>
             {

@@ -27,8 +27,9 @@ internal static class Scenario
         var engagement = (await request.Content.ReadFromJsonAsync<EngagementView>())!;
         if (!accept) return engagement;
         var response = await PostAsync(bob, $"/api/v2/engagements/{engagement.Id}/proposals", new ProposalInput("Condições", 450), Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var proposal = (await response.Content.ReadFromJsonAsync<ProposalView>())!;
-        Assert.Equal(HttpStatusCode.OK, (await alice.PutAsync($"/api/v2/engagements/{engagement.Id}/proposals/{proposal.Id}/acceptance", null)).StatusCode);
+        await InkLink.Engagements.IntegrationTests.PaymentAcceptance.AcceptAsync(fixture.Base.Engagements.Services, engagement.Id, proposal.Id, engagement.ClientId);
         return engagement;
     }
     public static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object value, Guid key)

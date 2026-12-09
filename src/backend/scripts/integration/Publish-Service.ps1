@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Gateway','Bff')][string]$Service)
+param([Parameter(Mandatory)][ValidateSet('Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Payments','Gateway','Bff')][string]$Service)
 . "$PSScriptRoot/Integration.Common.ps1"
 $processes=Get-IntegrationProcesses
 $before=$processes|ConvertTo-Json -Depth 10|ConvertFrom-Json -AsHashtable

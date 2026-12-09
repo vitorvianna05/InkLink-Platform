@@ -46,4 +46,7 @@ public interface IEngagementStore
     Task<Page<ProposalView>> ListProposalsAsync(Guid id, Guid participant, int limit, Guid? after, CancellationToken cancellationToken);
     Task<T> ChangeAsync<T>(Guid id, Guid participant, bool asArtist, Guid? requestKey, Guid? proposalId,
         Func<Engagement, IReadOnlyList<Proposal>, EngagementChange<T>> change, CancellationToken cancellationToken);
+    Task<bool> HasProposalRequestAsync(Guid id, Guid requestKey, CancellationToken cancellationToken);
+    /// <summary>Bloqueia o atendimento sem filtro de participante, para as rotas técnicas e eventos do Payments.</summary>
+    Task<T> ChangeForPaymentAsync<T>(Guid id, Guid proposalId, Func<Engagement, Proposal?, T> change, CancellationToken cancellationToken);
 }

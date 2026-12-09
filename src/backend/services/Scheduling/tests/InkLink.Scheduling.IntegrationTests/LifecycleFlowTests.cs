@@ -291,18 +291,23 @@ public sealed class LifecycleFlowTests
         InkLink.Engagements.Infrastructure.DependencyInjection.Configure(options, connection.Owner);
         await using var db = new EngagementsDbContext(options.Options);
         await db.GetService<IMigrator>().MigrateAsync("20261103172545_LifecycleCoordination");
+        // O modelo atual tem colunas de migrations posteriores (PaymentHold); a coluna temporária permite gravar as linhas
+        // legadas pelo EF e é removida antes de as migrations seguintes rodarem sobre o esquema daquela época.
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE engagements.engagements ADD COLUMN \"PaymentChargeId\" uuid NULL");
         var ids = new List<Guid>();
         foreach (var closed in new[] { false, true })
         {
             var e = Engagement.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "Contexto", "Braço", 10, "{}", Guid.NewGuid(), "test", DateTimeOffset.UtcNow);
             e.RequireReservation();
             var proposal = Proposal.Create(e.Id, Guid.NewGuid(), "test", "Proposta", 100, DateTimeOffset.UtcNow);
-            e.Present(proposal, null); e.Accept(proposal, DateTimeOffset.UtcNow); e.ReservationConfirmed();
+            var charge = Guid.CreateVersion7();
+            e.Present(proposal, null); e.HoldForPayment(proposal, charge); e.CompletePayment(proposal, charge, DateTimeOffset.UtcNow); e.ReservationConfirmed();
             if (closed) { e.BeginClosing(); e.CompleteClosing(); }
             db.Engagements.Add(e); db.Proposals.Add(proposal); await db.SaveChangesAsync();
             var id = Guid.NewGuid(); ids.Add(id);
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO engagements.lifecycle_operations (\"Id\",\"EngagementId\",\"Kind\",\"Status\",\"PreviousState\",\"Attempts\",\"Error\",\"UpdatedAt\") VALUES ({id},{e.Id},'Activate','Rejected','Agreed',0,'engagements.closing',{DateTimeOffset.UtcNow})");
         }
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE engagements.engagements DROP COLUMN \"PaymentChargeId\"");
         await db.Database.MigrateAsync(); db.ChangeTracker.Clear();
         var recovered = await db.LifecycleOperations.SingleAsync(x => x.Id == ids[0]);
         var permanent = await db.LifecycleOperations.SingleAsync(x => x.Id == ids[1]);

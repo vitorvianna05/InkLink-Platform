@@ -10,7 +10,13 @@
 	tls {$INKLINK_TLS_CERT} {$INKLINK_TLS_KEY}
 	encode zstd gzip
 
+	# CSP (decisão 0022, ponto 20; T15.04): scripts só do site e do tokenizecard.js; conexões só do site e
+	# da API de tokens do provedor (o script envia o cartão a api.mundipagg.com); imagens do site, data:/blob:
+	# (prévia de envio) e da bandeira inserida pelo script. Fontes do Google usadas pelo index.html.
+	# INKLINK_CSP_IMG_SOURCES acrescenta origens de imagem (domínio público do R2 em produção, imagens
+	# externas legadas do catálogo), separadas por espaço; vazio por padrão.
 	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://checkout.pagar.me; connect-src 'self' https://api.mundipagg.com https://api.pagar.me; img-src 'self' data: blob: https://checkout.mundipagg.com {$INKLINK_CSP_IMG_SOURCES}; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"

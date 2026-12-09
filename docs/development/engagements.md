@@ -26,10 +26,10 @@ Todas as rotas exigem token de usuário aprovado. Identidade interna e Artist s�
 | POST `/api/v3/engagements` | `artistId`, `idea`, `bodyRegion`, `approximateSizeCm`, `flashId` opcional. Header `Idempotency-Key` UUID. 201 com Location; repetição 200. Resposta inclui o snapshot de estúdios. |
 | GET `/api/v3/engagements` | `perspective=client` (padrão) ou `artist`, `limit` 1–100 (padrão 20), `cursor`. Retorna items, total, hasMore, nextCursor e snapshot compatível. |
 | GET `/api/v3/engagements/{id}` | Detalhe autorizado com snapshot do catálogo, estúdios imutáveis e proposta vigente em currentProposal. Históricos anteriores à mudança expõem `studios: []` e `legacyStudio` quando aplicável. |
-| POST `/api/v2/engagements/{id}/proposals` | Artist participante; `description`, `amount`; header `Idempotency-Key` UUID. 201 com Location, repetição 200. Substitui proposta vigente pendente. |
+| POST `/api/v2/engagements/{id}/proposals` | Artist participante; `description`, `amount` a partir de 100,00; header `Idempotency-Key` UUID. 201 com Location, repetição 200. Substitui proposta vigente pendente. Exige recebedor ativo no Payments (409 `engagements.artist_cannot_receive`; 503 `engagements.payments_unavailable` se o Payments não responder) e é recusada com proposta em pagamento (409 `engagements.proposal_payment_in_progress`). |
 | GET `/api/v2/engagements/{id}/proposals` | Histórico paginado: limit 1–100 (padrão 20), cursor vinculado à conta/atendimento; items, total, hasMore, nextCursor. |
 | GET `/api/v2/engagements/{id}/proposals/{proposalId}` | Versão específica para participante autorizado. |
-| PUT `/api/v2/engagements/{id}/proposals/{proposalId}/acceptance` | Cliente participante confirma a versão vigente. Sem corpo; 200. Repetição preserva data e revisão. |
+| PUT `/api/v2/engagements/{id}/proposals/{proposalId}/acceptance` | Retirada na P15: 410 `engagements.direct_acceptance_retired`. O cliente aceita pagando pela API do Payments (ver [payments.md](payments.md)). A proposta fica em `PaymentPending` durante a cobrança e passa a `Accepted` com o evento de pagamento; nesse período o atendimento não pode ser encerrado (409 `engagements.payment_pending`). |
 
 Exemplo de pedido (o tamanho está em centímetros):
 
@@ -37,7 +37,7 @@ Exemplo de pedido (o tamanho está em centímetros):
 {"artistId":"0199ed27-0000-7000-8000-000000000001","idea":"Flor em blackwork","bodyRegion":"Antebraço","approximateSizeCm":12}
 ```
 
-Descrição e região não vazias, limites de entrada 4000/120 antes do trim; tamanho positivo até 300 com duas casas; proposta não vazia até 4000 e valor positivo até 9999999.99 com duas casas. BRL. IDs não vazios; autoatendimento rejeitado. Campos desconhecidos são rejeitados. Chave idempotente vinculada à conta e operação (proposta inclui o atendimento), sem expiração nesta etapa. Trim e equivalência numérica normalizam o payload. Chave com payload diferente retorna 409. Respostas repetidas refletem a situação persistida atual do mesmo recurso, sem refazer o efeito.
+Descrição e região não vazias, limites de entrada 4000/120 antes do trim; tamanho positivo até 300 com duas casas; proposta não vazia até 4000 e valor de 100,00 até 9999999.99 com duas casas (mínimo da cobrança da decisão 0022; propostas anteriores abaixo do mínimo não podem ser pagas e devem ser substituídas). BRL. IDs não vazios; autoatendimento rejeitado. Campos desconhecidos são rejeitados. Chave idempotente vinculada à conta e operação (proposta inclui o atendimento), sem expiração nesta etapa. Trim e equivalência numérica normalizam o payload. Chave com payload diferente retorna 409. Respostas repetidas refletem a situação persistida atual do mesmo recurso, sem refazer o efeito.
 
 Erros seguem Problem Details, `code`, `traceId` e `errors` quando aplicável: 400 entrada inválida, 401 token ausente/inválido, 403 função/chamador não permitido, 404 recurso inexistente/não participante ou contexto de catálogo inválido, 409 conflito de estado/idempotência, 503 dependência indisponível e 500 falha inesperada sanitizada. Não se confirma pagamento, reserva ou conversa efetivamente criada.
 

@@ -12,6 +12,7 @@ public sealed class EngagementsDbContext(DbContextOptions<EngagementsDbContext> 
 
     public DbSet<ReservationInbox> ReservationInbox => Set<ReservationInbox>();
     public DbSet<ReservationReceipt> ReservationReceipts => Set<ReservationReceipt>();
+    public DbSet<PaymentInbox> PaymentInbox => Set<PaymentInbox>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -24,6 +25,11 @@ public sealed class EngagementsDbContext(DbContextOptions<EngagementsDbContext> 
             e.Property(x => x.Error).HasMaxLength(200); e.Property(x => x.PreviousState).HasConversion<string>().HasMaxLength(20);
         });
         model.Entity<ReservationInbox>(e => { e.ToTable("reservation_inbox"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Fingerprint).HasMaxLength(64); });
+        model.Entity<PaymentInbox>(e =>
+        {
+            e.ToTable("payment_inbox"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Type).HasMaxLength(120).IsRequired(); e.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired(); e.HasIndex(x => x.ChargeId);
+        });
         model.Entity<ReservationReceipt>(e => { e.ToTable("reservation_receipts"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); e.Property(x => x.Payload).HasColumnType("jsonb"); e.HasIndex(x => x.EngagementId); });
         model.Entity<Engagement>(entity =>
         {

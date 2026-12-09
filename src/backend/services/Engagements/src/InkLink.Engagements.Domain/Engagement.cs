@@ -1,7 +1,8 @@
 namespace InkLink.Engagements.Domain;
 
 public enum EngagementState { Negotiating, Agreed, Closing, Closed }
-public enum ProposalState { Pending, Superseded, Accepted }
+/// <summary>PaymentPending: proposta vigente reservada por uma cobrança ativa do Payments (P15); não é aceita nem pode ser substituída.</summary>
+public enum ProposalState { Pending, Superseded, Accepted, PaymentPending }
 
 public sealed class InvalidEngagementData(string field, string message) : Exception(message)
 {
@@ -54,6 +55,9 @@ public sealed class Engagement
     public long Revision { get; private set; }
     public bool RequiresReservation { get; private set; }
     public bool ActivationRequested { get; private set; }
+    /// <summary>Cobrança que reserva a proposta vigente; depois do aceite, a cobrança paga que o concluiu.</summary>
+    public Guid? PaymentChargeId { get; private set; }
+    public bool IsPaymentPending => State == EngagementState.Negotiating && PaymentChargeId.HasValue;
     public void ReservationConfirmed()
     {
         if (RequiresReservation && State == EngagementState.Agreed) ActivationRequested = true;
@@ -62,6 +66,8 @@ public sealed class Engagement
     public void BeginClosing()
     {
         if (State is EngagementState.Closing or EngagementState.Closed) return;
+        // A cobrança ativa decide o atendimento: encerrar antes do resultado é recusado (decisão 0022, ponto 16).
+        if (IsPaymentPending) throw new InvalidOperationException("engagements.payment_pending");
         State = EngagementState.Closing; Revision++;
     }
     public void RejectClosing(EngagementState previous)
@@ -108,6 +114,7 @@ public sealed class Engagement
     public void Present(Proposal proposal, Proposal? previous)
     {
         if (State != EngagementState.Negotiating) throw new InvalidOperationException("engagements.already_agreed");
+        if (IsPaymentPending) throw new InvalidOperationException("engagements.proposal_payment_in_progress");
         if (proposal.EngagementId != Id || proposal.State != ProposalState.Pending || proposal.Id == CurrentProposalId
             || previous?.Id != CurrentProposalId || (previous is not null && previous.EngagementId != Id))
             throw new InvalidOperationException("engagements.proposal_mismatch");
@@ -116,14 +123,42 @@ public sealed class Engagement
         Revision++;
     }
 
-    public void Accept(Proposal proposal, DateTimeOffset now)
+    /// <summary>Reserva a proposta vigente para a cobrança. Repetir com a mesma cobrança não muda nada.</summary>
+    public void HoldForPayment(Proposal proposal, Guid chargeId)
     {
-        if (proposal.EngagementId != Id || CurrentProposalId != proposal.Id) throw new InvalidOperationException("engagements.proposal_not_current");
-        if (State == EngagementState.Agreed && proposal.State == ProposalState.Accepted) return;
-        if (State != EngagementState.Negotiating || proposal.State != ProposalState.Pending) throw new InvalidOperationException("engagements.proposal_not_pending");
-        proposal.Accept(now);
+        EngagementRules.Id(chargeId, "chargeId");
+        if (proposal.EngagementId != Id) throw new InvalidOperationException("engagements.proposal_not_payable");
+        if (IsPaymentPending && PaymentChargeId == chargeId && proposal.Id == CurrentProposalId && proposal.State == ProposalState.PaymentPending) return;
+        if (IsPaymentPending) throw new InvalidOperationException("engagements.proposal_payment_in_progress");
+        if (State != EngagementState.Negotiating || CurrentProposalId != proposal.Id || proposal.State != ProposalState.Pending)
+            throw new InvalidOperationException("engagements.proposal_not_payable");
+        proposal.HoldForPayment();
+        PaymentChargeId = chargeId;
+        Revision++;
+    }
+
+    /// <summary>Devolve a proposta a Pending quando reservada por essa cobrança; caso contrário, nada muda.</summary>
+    public bool ReleasePayment(Proposal? proposal, Guid chargeId)
+    {
+        if (!IsPaymentPending || PaymentChargeId != chargeId || proposal is null || proposal.Id != CurrentProposalId || proposal.State != ProposalState.PaymentPending)
+            return false;
+        proposal.ReleasePayment();
+        PaymentChargeId = null;
+        Revision++;
+        return true;
+    }
+
+    /// <summary>Conclui o aceite com o pagamento confirmado: proposta Accepted com acceptedAt = paidAt e atendimento Agreed.</summary>
+    public bool CompletePayment(Proposal proposal, Guid chargeId, DateTimeOffset paidAt)
+    {
+        if (proposal.EngagementId != Id || proposal.Id != CurrentProposalId || PaymentChargeId != chargeId)
+            throw new InvalidOperationException("engagements.payment_mismatch");
+        if (State != EngagementState.Negotiating && proposal.State == ProposalState.Accepted) return false;
+        if (State != EngagementState.Negotiating || proposal.State != ProposalState.PaymentPending) throw new InvalidOperationException("engagements.payment_mismatch");
+        proposal.Accept(paidAt);
         State = EngagementState.Agreed;
         Revision++;
+        return true;
     }
 }
 
@@ -156,6 +191,9 @@ public sealed class Proposal
         if (State != ProposalState.Pending) throw new InvalidOperationException("engagements.proposal_not_pending");
         State = ProposalState.Superseded;
     }
+
+    internal void HoldForPayment() => State = ProposalState.PaymentPending;
+    internal void ReleasePayment() => State = ProposalState.Pending;
 
     internal void Accept(DateTimeOffset now)
     {

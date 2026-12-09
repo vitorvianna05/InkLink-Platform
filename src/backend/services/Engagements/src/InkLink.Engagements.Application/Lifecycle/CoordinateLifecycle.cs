@@ -31,6 +31,7 @@ public sealed class ManageLifecycle(ICurrentEngagementsAccount current, ILifecyc
             var created = op is null;
             if (op is null) op = LifecycleOperation.Create(engagement, "Close", correlation.TraceParent, correlation.CorrelationId);
             else if (op.Status == "Rejected") op.Retry(engagement);
+            if (engagement.IsPaymentPending) throw new EngagementsFailure(EngagementsError.Conflict, "engagements.payment_pending");
             engagement.BeginClosing();
             return new LifecycleChange<LifecycleView>(View(op), created ? op : null);
         }, ct);

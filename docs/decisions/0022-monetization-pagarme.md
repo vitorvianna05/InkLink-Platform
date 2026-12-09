@@ -1,6 +1,6 @@
 # Decisão 0022 — Monetização por taxa sobre a transação com Pagar.me
 
-**Tarefa:** T10.27 ([issue #5](https://github.com/vitorvianna05/InkLink-Platform/issues/5)); orienta P15 (T15.01–T15.06). **Situação:** escolhas da primeira seção aprovadas pelo responsável em 09/12/2026. As propostas técnicas e os pontos em aberto aguardam aprovação; nenhuma implementação de cobrança começa antes disso.
+**Tarefa:** T10.27 ([issue #5](https://github.com/vitorvianna05/InkLink-Platform/issues/5)); orienta P15 (T15.01–T15.06). **Situação:** escolhas da primeira seção aprovadas pelo responsável em 09/12/2026. Na mesma data o responsável aprovou as propostas técnicas, inclusive os pontos 10–14 e as propostas iniciais dos pontos 2, 15 e 16, e decidiu os pontos 17, 20 e 22. A implementação segue em P15; os demais pontos em aberto continuam pendentes para as tarefas que dependem deles.
 
 ## Contexto
 
@@ -58,7 +58,9 @@ Levantamento feito em 09/12/2026 na documentação pública dos dois provedores 
 
 **Fontes:** [split](https://docs.pagar.me/reference/split-1), [criar pedido](https://docs.pagar.me/reference/criar-pedido-2), [Pix](https://docs.pagar.me/reference/pix-2), [tokenizecard](https://docs.pagar.me/docs/tokenizecard), [checkout](https://docs.pagar.me/docs/checkout-about), [recebedores](https://docs.pagar.me/docs/recebedores-2), [criar recebedor](https://docs.pagar.me/reference/criar-recebedor-1), [prova de vida](https://docs.pagar.me/page/api-v5-adição-do-fluxo-de-prova-de-vida), [webhooks](https://docs.pagar.me/docs/webhooks), [cancelar cobrança](https://docs.pagar.me/reference/cancelar-cobrança), [simulador Pix](https://docs.pagar.me/docs/simulador-pix), [antecipações](https://docs.pagar.me/docs/antecipações) e [preços](https://pagar.me/precos) do Pagar.me; [como o Connect funciona](https://docs.stripe.com/connect/how-connect-works), [tipos de conta](https://docs.stripe.com/connect/accounts), [cobranças com destino](https://docs.stripe.com/connect/destination-charges), [Pix](https://docs.stripe.com/payments/pix), [PCI](https://stripe.com/guides/pci-compliance), [preços](https://stripe.com/br/pricing), [preços do Connect](https://stripe.com/br/connect/pricing), [prazos no Brasil](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability?locale=pt-BR), [antecipação](https://support.stripe.com/questions/partner-based-brazil-anticipations?locale=pt-BR), [webhooks](https://docs.stripe.com/webhooks) e [idempotência](https://docs.stripe.com/api/idempotent_requests) do Stripe.
 
-## Propostas a aprovar
+## Propostas aprovadas
+
+Aprovadas pelo responsável em 09/12/2026.
 
 ### Serviço Payments
 
@@ -167,12 +169,12 @@ Rotas públicas e técnicas, credenciais, estados, eventos e mudanças em contra
 
 ## Pontos em aberto
 
-Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram da decisão inicial; os pontos 10–22 foram acrescentados em 09/12/2026, depois da comparação desta decisão com a T10.27 e com os critérios de aceite da issue #5. As "propostas iniciais" também aguardam aprovação.
+Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram da decisão inicial; os pontos 10–22 foram acrescentados em 09/12/2026, depois da comparação desta decisão com a T10.27 e com os critérios de aceite da issue #5. Em 09/12/2026 o responsável aprovou os pontos 10–14 e as propostas iniciais dos pontos 2, 15 e 16, e decidiu os pontos 17, 20 e 22; os demais continuam em aberto.
 
 ### Políticas de produto e contratação
 
 1. **Reembolso e cancelamento:** desistência do cliente antes da sessão, desistência do artista e ausência; se a taxa de 10% é devolvida; tratamento do direito de arrependimento do Código de Defesa do Consumidor, a confirmar com assessoria jurídica.
-2. **Contestação (chargeback):** quem responde perante o provedor e como o valor é recuperado do artista. Proposta inicial: a InkLink responde perante o provedor, como no padrão das cobranças com destino do Stripe, e a recuperação fica regulada nos termos de uso.
+2. **Contestação (chargeback):** quem responde perante o provedor e como o valor é recuperado do artista. Proposta inicial: a InkLink responde perante o provedor, como no padrão das cobranças com destino do Stripe, e a recuperação fica regulada nos termos de uso. **Aprovada em 09/12/2026**; o fluxo operacional da contestação segue para a T15.05, e o texto dos termos para o ponto 6.
 3. **Repasse ao artista:** seguir o cronograma de recebimento do provedor ou reter o valor até a sessão concluída; antecipação de recebíveis.
 4. **Finance:** lançar automaticamente a parte do artista como receita de origem "plataforma", sem duplicidade, ou manter os lançamentos apenas manuais.
 5. **Fiscal:** emissão de nota sobre a taxa da InkLink e responsabilidades fiscais do artista, com assessoria contábil.
@@ -183,17 +185,17 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
 
 ### Exigidos pela issue #5 (impedem concluir a T10.27)
 
-10. **Avaliação do Stripe e motivo da escolha:** registrada na seção "Avaliação do Stripe e motivo da escolha", com levantamento de 09/12/2026; aguarda aprovação. Os valores devem ser confirmados com os provedores na contratação.
-11. **Reconciliação:** detalhada na seção "Reconciliação" das propostas; aguarda aprovação.
-12. **Estados e falhas da cobrança:** detalhados na seção "Estados e falhas da cobrança" das propostas e na tabela de estados dos [contratos](../contracts/p15-payments.md); aguardam aprovação.
-13. **Contratos:** registrados em [contracts/p15-payments.md](../contracts/p15-payments.md); aguardam aprovação. O mecanismo de autenticação das notificações do Pagar.me depende da avaliação do ponto 10.
-14. **Papel da InkLink na venda:** proposta na seção "Papel da InkLink na venda": intermediária, com o artista como prestador do serviço. Aguarda aprovação e a confirmação jurídica indicada na própria seção.
+10. **Avaliação do Stripe e motivo da escolha:** registrada na seção "Avaliação do Stripe e motivo da escolha", com levantamento de 09/12/2026. **Aprovada em 09/12/2026.** Os valores devem ser confirmados com os provedores na contratação.
+11. **Reconciliação:** detalhada na seção "Reconciliação" das propostas. **Aprovada em 09/12/2026.**
+12. **Estados e falhas da cobrança:** detalhados na seção "Estados e falhas da cobrança" das propostas e na tabela de estados dos [contratos](../contracts/p15-payments.md). **Aprovados em 09/12/2026.**
+13. **Contratos:** registrados em [contracts/p15-payments.md](../contracts/p15-payments.md). **Aprovados em 09/12/2026.** O mecanismo de autenticação das notificações do Pagar.me depende da avaliação do ponto 10.
+14. **Papel da InkLink na venda:** proposta na seção "Papel da InkLink na venda": intermediária, com o artista como prestador do serviço. **Aprovada em 09/12/2026**; a confirmação jurídica indicada na própria seção continua exigida antes da publicação em produção (T10.29).
 
 ### Efeitos em fluxos já implementados (antes da T15.03)
 
-15. **Agenda:** pela [decisão 0011](0011-p06-scheduling.md), o artista só confirma reserva com proposta aceita, e o contrato `scheduling-context` expõe `proposalState`, que passará a ter o valor `PaymentPending`. Falta também relacionar o valor pago com o valor de referência da reserva, o valor da sessão concluída e o indicador "valor agendado" do Finance. Proposta inicial: Agenda trata `PaymentPending` como proposta não aceita e continua exigindo `Accepted`; a relação entre os valores é decidida junto com o ponto 4.
-16. **Encerramento (P07):** falta definir se é possível encerrar um atendimento com pagamento pendente e o que acontece com um atendimento pago encerrado sem nenhuma sessão, já que qualquer participante encerra sem aprovação do outro ([decisão 0013](0013-p07-lifecycle.md)). Proposta inicial: o encerramento é recusado enquanto houver cobrança pendente; atendimento pago encerrado sem sessão segue a política de reembolso do ponto 1.
-17. **Valor alterado depois do aceite:** a proposta não pode ser editada depois do aceite. Se a tatuagem crescer ou exigir mais sessões, não há como cobrar a diferença pela plataforma, e o valor extra seria pago por fora, sem a taxa. Falta definir se haverá proposta complementar com nova cobrança.
+15. **Agenda:** pela [decisão 0011](0011-p06-scheduling.md), o artista só confirma reserva com proposta aceita, e o contrato `scheduling-context` expõe `proposalState`, que passará a ter o valor `PaymentPending`. Falta também relacionar o valor pago com o valor de referência da reserva, o valor da sessão concluída e o indicador "valor agendado" do Finance. Proposta inicial: Agenda trata `PaymentPending` como proposta não aceita e continua exigindo `Accepted`; a relação entre os valores é decidida junto com o ponto 4. **Aprovada em 09/12/2026.**
+16. **Encerramento (P07):** falta definir se é possível encerrar um atendimento com pagamento pendente e o que acontece com um atendimento pago encerrado sem nenhuma sessão, já que qualquer participante encerra sem aprovação do outro ([decisão 0013](0013-p07-lifecycle.md)). Proposta inicial: o encerramento é recusado enquanto houver cobrança pendente; atendimento pago encerrado sem sessão segue a política de reembolso do ponto 1. **Aprovada em 09/12/2026:** com a proposta vigente em `PaymentPending`, o encerramento responde 409 `engagements.payment_pending`.
+17. **Valor alterado depois do aceite:** a proposta não pode ser editada depois do aceite. Se a tatuagem crescer ou exigir mais sessões, não há como cobrar a diferença pela plataforma, e o valor extra seria pago por fora, sem a taxa. Falta definir se haverá proposta complementar com nova cobrança. **Decidido em 09/12/2026:** fora da primeira entrega. A P15 cobra apenas a proposta aceita; uma eventual proposta complementar terá decisão própria.
 18. **Pagamento por fora da plataforma:** cliente e artista podem combinar o pagamento direto pelo chat. Falta definir a política nos termos de uso (ponto 6) e se a interface orienta as partes.
 
 ### Operação, segurança e dados
@@ -204,8 +206,12 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
     - **checkout ou campos hospedados pelo provedor**, que reduzem esse escopo.
 
     No Pagar.me, a tokenização na própria página usa o `tokenizecard.js`, e o checkout hospedado existe, mas não foi confirmado se aceita split. Em qualquer caso, a publicação do website precisa de uma política de segurança de conteúdo (CSP), que o `Caddyfile` atual não define.
+
+    **Decidido em 09/12/2026:** cartão digitado na página da InkLink com o `tokenizecard.js`, carregado apenas pelo módulo de tokenização do website. A publicação do website passa a ter CSP que limita scripts e conexões ao próprio site e ao domínio de tokenização do Pagar.me. Na implementação (T15.04), o script vem de `checkout.pagar.me` e envia o cartão a `api.mundipagg.com`, a API de tokens do Pagar.me, e as imagens de bandeira vêm de `checkout.mundipagg.com`; a CSP libera esses hosts. A confirmação com o script real, inclusive se a autenticação 3-D Secure exige `frame-src`, fica na T15.06.
 21. **Dados pessoais (LGPD) e retenção:** falta definir a finalidade e o prazo de guarda do CPF ou CNPJ do artista e dos registros de cobrança (inclusive prazos fiscais), e o que acontece com o histórico de pagamentos quando uma conta é excluída.
 22. **Valores mínimo e máximo:** a proposta aceita até R$ 9.999.999,99, mas o provedor tem limites próprios: o Pagar.me não os publica, e o Stripe aceita a partir de R$ 0,50, com Pix limitado por padrão a cerca de US$ 3.000 por pagamento. Não há valor mínimo: 10% de R$ 0,04 arredonda para R$ 0,00. Falta definir os limites da cobrança e, se necessário, ajustar o limite da proposta.
+
+    **Decidido em 09/12/2026:** cobrança mínima de R$ 100,00 (`Payments:MinimumAmountCents = 10000`) e máxima igual ao limite atual da proposta, R$ 9.999.999,99, até o Pagar.me informar o seu limite na contratação (ponto 8). Para que nenhuma proposta fique impossível de pagar, Engagements recusa propostas novas abaixo de R$ 100,00.
 
 ## Consequências
 
@@ -214,7 +220,7 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
 - O artista só apresenta propostas com recebedor ativo.
 - Finance continua gerencial e sem cobrança; a eventual integração depende do ponto em aberto 4. A decisão 0014 não muda.
 - Uma futura troca para o Stripe exige que os artistas verifiquem novamente seus recebedores, porque contas de recebimento não migram entre provedores. A migração terá plano próprio.
-- A T10.27 só é concluída com as propostas aprovadas e os pontos 10–14 resolvidos, porque são critérios de aceite da issue #5. Os pontos 15–17 precisam estar decididos antes da T15.03, e o ponto 20 antes da T15.04.
+- A T10.27 foi concluída em 09/12/2026, com as propostas aprovadas e os pontos 10–14 resolvidos, que são os critérios de aceite da issue #5. Os pontos 15–17, exigidos antes da T15.03, e o ponto 20, exigido antes da T15.04, foram decididos na mesma data.
 - A implementação fica em P15 (T15.01–T15.06) em `docs/tasks.md`. A prioridade de P15 em relação a P11–P13 será definida pelo responsável. Publicação em produção depende de T10.29.
 
 ## Referências

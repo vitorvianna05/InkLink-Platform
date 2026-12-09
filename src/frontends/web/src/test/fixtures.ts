@@ -1,4 +1,4 @@
-import type { Conversation, Engagement, Message, Proposal, Reservation } from '@/shared/api/contracts';
+import type { Charge, Conversation, Engagement, Message, Proposal, Reservation } from '@/shared/api/contracts';
 import { artist, client } from './render';
 
 export const proposal: Proposal = {
@@ -67,6 +67,25 @@ export function reservation(overrides: Partial<Reservation> = {}): Reservation {
     confirmedAt: '2026-11-02T12:00:00Z',
     state: 'Confirmed',
     currency: 'BRL',
+    ...overrides,
+  };
+}
+
+/** Cobrança da proposta p1 (R$ 450,00: taxa de R$ 45,00 e parte do artista de R$ 405,00). */
+export function charge(overrides: Partial<Charge> = {}): Charge {
+  return {
+    id: 'ch1',
+    engagementId: 'e1',
+    proposalId: proposal.id,
+    method: 'pix',
+    status: 'pending',
+    amount: { total: 450, platformFee: 45, artistShare: 405, currency: 'BRL' },
+    feeBasisPoints: 1000,
+    pix: { copyPaste: '00020126580014br.gov.bcb.pix0136inklink-sintetico-0001520400005303986540545.005802BR5907INKLINK6009SAO PAULO62070503***6304ABCD', expiresAt: '2026-12-09T15:30:00Z' },
+    card: null,
+    failureReason: null,
+    createdAt: '2026-12-09T15:00:00Z',
+    paidAt: null,
     ...overrides,
   };
 }

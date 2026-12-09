@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useEngagements } from '@/features/engagements/api';
 import { statusTone } from '@/features/engagements/MySpacePage';
 import { useConversations } from '@/features/messaging/api';
+import { RecipientSection } from '@/features/payments/RecipientSection';
 import { RequireArtist } from '@/features/session/guards';
 import type { Session } from '@/features/session/session';
 import { todayIn } from '@/shared/lib/dates';
@@ -102,8 +103,12 @@ function Clients() {
                 {e.idea.length > 80 ? `${e.idea.slice(0, 80)}…` : e.idea} · {e.bodyRegion} · {e.approximateSizeCm} cm
               </p>
             </div>
-            <span className={statusTone(e.state)}>
-              {e.state === 'Negotiating' && !e.currentProposal ? 'Aguardando sua proposta' : engagementStateLabel(e.state)}
+            <span className={e.currentProposal?.state === 'PaymentPending' ? 'status amber' : statusTone(e.state)}>
+              {e.state === 'Negotiating' && !e.currentProposal
+                ? 'Aguardando sua proposta'
+                : e.state === 'Negotiating' && e.currentProposal?.state === 'PaymentPending'
+                  ? 'Aguardando pagamento'
+                  : engagementStateLabel(e.state)}
             </span>
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
@@ -131,6 +136,7 @@ function Content({ session }: { session: Session }) {
           Ver e editar perfil público <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       </div>
+      <RecipientSection />
       <div className="form-card" style={{ marginBottom: 20 }}>
         <PeriodPicker value={period} onChange={setPeriod} />
       </div>

@@ -46,6 +46,7 @@ export function engagementStateLabel(state: string): string {
 
 const proposalLabels: Record<string, string> = {
   Pending: 'Aguardando aceite',
+  PaymentPending: 'Aguardando pagamento',
   Superseded: 'Substituída',
   Accepted: 'Aceita',
 };

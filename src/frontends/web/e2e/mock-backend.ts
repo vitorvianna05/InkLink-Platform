@@ -50,15 +50,63 @@ const messages = [
 
 const page = (items: unknown[]) => ({ items, nextCursor: null, hasMore: false, total: items.length, resumeCursor: 'r' });
 
-export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client' | 'artist' | 'pending' | 'admin' = 'client') {
+type RecipientStatus = 'notStarted' | 'pending' | 'inReview' | 'active' | 'refused' | 'suspended';
+type ChargeStatus = 'processing' | 'pending' | 'paid' | 'refused' | 'expired' | 'canceled' | 'failed';
+
+export interface MockOptions {
+  /** Conta de recebimento do artista (P15). Padrão: ativa. */
+  recipient?: RecipientStatus;
+  /** Cobrança já existente para a proposta vigente (recarregamento da página). Padrão: nenhuma. */
+  charge?: ChargeStatus;
+}
+
+const pixCode = '00020126580014br.gov.bcb.pix0136inklink-sintetico-e2e-000152040000530398654064500.005802BR5907INKLINK6009SAO PAULO62070503***6304E2E0';
+
+export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client' | 'artist' | 'pending' | 'admin' = 'client', options: MockOptions = {}) {
   // Admin é função interna cumulativa (decisão 0021): aqui, um artista que também administra estúdios.
   const profile = role === 'admin' ? { ...artist, roles: ['Client', 'Artist', 'Admin'] } : role === 'artist' ? { ...artist, roles: ['Client', 'Artist'] } : { ...client, roles: ['Client'] };
   // Interlocutor conforme a perspectiva, como na Messaging: o artista vê o cliente (com a foto assinada).
   const counterpart = role === 'artist' ? { id: client.id, displayName: client.displayName, photoUrl: client.photoUrl, photoThumbnailUrl: client.photoThumbnailUrl } : conversation.counterpart;
   const seen = { ...conversation, counterpart };
+  // Pagamentos (P15): estado mínimo para o fluxo "Aceitar e pagar" e para o recarregamento da página.
+  const artistView = role === 'artist' || role === 'admin';
+  let recipientStatus: RecipientStatus = options.recipient ?? 'active';
+  let proposalState = options.charge === 'pending' || options.charge === 'processing' ? 'PaymentPending' : options.charge === 'paid' ? 'Accepted' : 'Pending';
+  const newCharge = (id: string, method: 'pix' | 'card', status: ChargeStatus, extra: Record<string, unknown> = {}) => ({
+    id,
+    engagementId: 'e1',
+    proposalId: 'p1',
+    method,
+    status,
+    amount: { total: 450, platformFee: 45, artistShare: 405, currency: 'BRL' },
+    feeBasisPoints: 1000,
+    pix: method === 'pix' && !artistView ? { copyPaste: pixCode, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() } : null,
+    card: null,
+    failureReason: null,
+    createdAt: new Date().toISOString(),
+    paidAt: status === 'paid' ? new Date().toISOString() : null,
+    ...extra,
+  });
+  const charges: ReturnType<typeof newCharge>[] = options.charge ? [newCharge('ch0', 'pix', options.charge)] : [];
+  const currentProposal = () => ({ ...proposal, state: proposalState, acceptedAt: proposalState === 'Accepted' ? new Date().toISOString() : null });
+  const currentEngagement = () => {
+    // Pagamento confirmado: o aceite chega por evento em Engagements, logo depois da cobrança paga.
+    if (proposalState === 'PaymentPending' && charges[0]?.status === 'paid') proposalState = 'Accepted';
+    return { ...engagement, state: proposalState === 'Accepted' ? 'Agreed' : 'Negotiating', currentProposal: currentProposal() };
+  };
+  const recipient = () => ({
+    status: recipientStatus,
+    canReceive: recipientStatus === 'active',
+    documentType: recipientStatus === 'notStarted' ? null : 'cpf',
+    bankAccount: recipientStatus === 'notStarted' ? null : { bank: '341', lastFourDigits: '4567' },
+    verificationUrl: null,
+    verificationExpiresAt: null,
+    updatedAt: recipientStatus === 'notStarted' ? null : '2026-12-09T15:00:00Z',
+  });
   await pageObject.route((url) => /^\/(bff|api)\//.test(url.pathname), async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
+    const method = route.request().method();
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (path === '/bff/session') return role === 'anonymous' ? json({ status: 401, code: 'session.required' }, 401) : json({ authenticated: true, name: profile.displayName });
     if (path === '/bff/antiforgery') return json({ requestToken: 't' });
@@ -89,9 +137,51 @@ export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client'
       return json([{ id: 's1', name: 'Moura Tattoo Studio', artistIds: ['a1'] }, { id: 's2', name: 'Ateliê Linha Fina com um nome público bem mais longo que o habitual', artistIds: ['a2', 'a3'] }]);
     }
     if (path === '/api/v2/favorites') return json(page([artists[1]]));
-    if (path === '/api/v3/engagements') return json(page([engagement]));
-    if (path === '/api/v3/engagements/e1') return json(engagement);
-    if (path === '/api/v2/engagements/e1/proposals') return json(page([proposal]));
+    if (path === '/api/v3/engagements') return json(page([currentEngagement()]));
+    if (path === '/api/v3/engagements/e1') return json(currentEngagement());
+    if (path === '/api/v2/engagements/e1/proposals') return json(page([currentProposal()]));
+    if (path === '/api/v1/payments/configuration') {
+      return json({ minimumAmount: 100, maximumAmount: 9999999.99, currency: 'BRL', feeBasisPoints: 1000, cardTokenization: { kind: 'simulated', publicKey: null } });
+    }
+    if (path === '/api/v1/payments/recipients/me') {
+      if (!artistView) return json({ status: 403, code: 'authorization.denied' }, 403);
+      if (method === 'POST') {
+        recipientStatus = 'active';
+        return json(recipient(), 201);
+      }
+      return json(recipient());
+    }
+    if (path === '/api/v1/payments/recipients/me/verification-link') return json({ verificationUrl: 'https://verificacao.example.test/kyc', expiresAt: new Date(Date.now() + 600_000).toISOString() });
+    if (path === '/api/v1/payments/charges') {
+      if (method === 'POST') {
+        const body = route.request().postDataJSON() as { method: 'pix' | 'card'; cardToken: string | null };
+        const last4 = body.cardToken?.split('_')[2] ?? '';
+        const status: ChargeStatus = body.method === 'pix' || last4 === '3220' ? 'pending' : last4 === '0002' || last4 === '0051' ? 'refused' : 'paid';
+        const extra = body.method === 'card' ? { card: { brand: body.cardToken?.split('_')[1] ?? 'visa', lastFourDigits: last4 }, failureReason: status === 'refused' ? (last4 === '0051' ? 'insufficientFunds' : 'cardDeclined') : null } : {};
+        const created = newCharge(`ch${charges.length + 1}`, body.method, status, extra);
+        charges.unshift(created);
+        if (status === 'pending' || status === 'paid') proposalState = 'PaymentPending';
+        return json(created, 201);
+      }
+      return json(page(charges));
+    }
+    const chargeMatch = path.match(/^\/api\/v1\/payments\/(?:simulator\/)?charges\/([^/]+)(?:\/(cancellation|outcome))?$/);
+    if (chargeMatch) {
+      const found = charges.find((item) => item.id === chargeMatch[1]);
+      if (!found) return json({ status: 404, code: 'payments.charge_not_found' }, 404);
+      if (chargeMatch[2] === 'cancellation') {
+        Object.assign(found, { status: 'canceled', failureReason: 'canceled' });
+        proposalState = 'Pending';
+        return json(found);
+      }
+      if (chargeMatch[2] === 'outcome') {
+        const outcome = (route.request().postDataJSON() as { outcome: 'paid' | 'expired' }).outcome;
+        Object.assign(found, outcome === 'paid' ? { status: 'paid', paidAt: new Date().toISOString() } : { status: 'expired', failureReason: 'expired' });
+        proposalState = outcome === 'paid' ? 'Accepted' : 'Pending';
+        return route.fulfill({ status: 202 });
+      }
+      return json(found);
+    }
     if (path === '/api/v2/engagements/e1/lifecycle') return json({ requiresReservation: false, state: 'Negotiating', operations: [] });
     if (path === '/api/v1/conversations') return json(page([seen]));
     if (path === '/api/v1/conversations/c1') return json(seen);

@@ -3,7 +3,7 @@ $script:IntegrationRepo = (Resolve-Path "$PSScriptRoot/../../../..").Path
 $script:IntegrationRoot = Join-Path $IntegrationRepo 'artifacts/integration'
 $script:IntegrationCompose = Join-Path $IntegrationRoot 'compose.json'
 $script:IntegrationManifest = Join-Path $IntegrationRoot 'processes.json'
-$script:IntegrationServices = [ordered]@{ Identity=5280; Catalog=5293; Engagements=5294; Messaging=5295; Scheduling=5296; Finance=5297; Gateway=5291; Bff=5292 }
+$script:IntegrationServices = [ordered]@{ Identity=5280; Catalog=5293; Engagements=5294; Messaging=5295; Scheduling=5296; Finance=5297; Payments=5298; Gateway=5291; Bff=5292 }
 function Get-IntegrationSecrets {
     $values=@{}
     foreach($line in Get-Content -LiteralPath "$IntegrationRoot/.env") {
@@ -42,12 +42,12 @@ function Get-IntegrationEnvironment {
     for($i=0;$i -lt $users.Count;$i++){$values["Authentication__UserClients__$i"]=$users[$i]}
     $technical=@('inklink-catalog','inklink-messaging','inklink-scheduling')
     for($i=0;$i -lt $technical.Count;$i++){$values["Authentication__TechnicalClients__$i"]=$technical[$i]}
-    $ports=@{Identity=55329; Catalog=55331; Engagements=55332; Messaging=55333; Scheduling=55334; Finance=55335; Bff=55330}
-    if($Service -in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance'){
+    $ports=@{Identity=55329; Catalog=55331; Engagements=55332; Messaging=55333; Scheduling=55334; Finance=55335; Payments=55336; Bff=55330}
+    if($Service -in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Payments'){
         $lower=$Service.ToLowerInvariant(); $key=$Service.ToUpperInvariant()+'_APP_PASSWORD'
         $values[$Service+'Database__ConnectionString']="Host=127.0.0.1;Port=$($ports[$Service]);Database=inklink_$lower;Username=inklink_${lower}_app;Password=$($secrets[$key])"
     }
-    if($Service -in 'Catalog','Engagements','Messaging','Scheduling','Finance'){
+    if($Service -in 'Catalog','Engagements','Messaging','Scheduling','Finance','Payments'){
         $values[$Service+'__IdentityAddress']='https://localhost:5280/'
     }
     # Armazenamento de objetos isolado (SeaweedFS 5288) e leitura pelo proxy /media do website (decisão 0018).
@@ -63,12 +63,13 @@ function Get-IntegrationEnvironment {
         $values.Broker__Uri=$(if($Service -eq 'Identity'){"amqp://inklink_identity_publisher:$($secrets.INKLINK_IDENTITY_PUBLISHER_PASSWORD)@127.0.0.1:5773/"}else{"amqp://inklink_catalog_consumer:$($secrets.INKLINK_CATALOG_CONSUMER_PASSWORD)@127.0.0.1:5773/"})
     }
     switch($Service){
-        Gateway {foreach($backend in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance'){$values['Gateway__'+$backend+'Address']="https://localhost:$($IntegrationServices[$backend])/"}}
+        Gateway {foreach($backend in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Payments'){$values['Gateway__'+$backend+'Address']="https://localhost:$($IntegrationServices[$backend])/"}}
         Engagements {
-            foreach($backend in 'Catalog','Messaging','Scheduling'){$values['Engagements__'+$backend+'Address']="https://localhost:$($IntegrationServices[$backend])/"}
+            foreach($backend in 'Catalog','Messaging','Scheduling','Payments'){$values['Engagements__'+$backend+'Address']="https://localhost:$($IntegrationServices[$backend])/"}
             $values.Engagements__ClientSecret=$secrets.INKLINK_ENGAGEMENTS_SECRET
             $values.Broker__Uri="amqp://inklink_publisher:$($secrets.INKLINK_BROKER_PUBLISHER_PASSWORD)@127.0.0.1:5773/"
             $values.Broker__ReservationConsumerUri="amqp://inklink_reservation_consumer:$($secrets.INKLINK_RESERVATION_CONSUMER_PASSWORD)@127.0.0.1:5773/"
+            $values.Broker__PaymentConsumerUri="amqp://inklink_payment_consumer:$($secrets.INKLINK_PAYMENT_CONSUMER_PASSWORD)@127.0.0.1:5773/"
         }
         Messaging {
             $values.Messaging__EngagementsAddress='https://localhost:5294/';$values.Messaging__ClientSecret=$secrets.INKLINK_MESSAGING_SECRET
@@ -79,6 +80,11 @@ function Get-IntegrationEnvironment {
             $values.Broker__PublisherUri="amqp://inklink_scheduling_publisher:$($secrets.INKLINK_SCHEDULING_PUBLISHER_PASSWORD)@127.0.0.1:5773/"
         }
         Finance {foreach($backend in 'Engagements','Messaging','Scheduling'){$values['Finance__'+$backend+'Address']="https://localhost:$($IntegrationServices[$backend])/"}}
+        # Pagamentos (decisão 0022): provedor simulado; o resultado bancário é acionado pela rota do simulador.
+        Payments {
+            $values.Payments__Provider='Simulated';$values.Payments__EngagementsAddress='https://localhost:5294/';$values.Payments__ClientSecret=$secrets.INKLINK_PAYMENTS_SECRET
+            $values.Broker__Uri="amqp://inklink_payments_publisher:$($secrets.INKLINK_PAYMENTS_PUBLISHER_PASSWORD)@127.0.0.1:5773/"
+        }
         Bff {
             $values.Bff__Authority='https://localhost:5289/realms/inklink';$values.Bff__ClientId='inklink-bff';$values.Bff__ClientSecret=$secrets.INKLINK_BFF_SECRET
             $values.Bff__GatewayAddress='https://localhost:5291/';$values.Bff__AllowHttpMetadata='false'

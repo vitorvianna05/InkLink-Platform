@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using InkLink.Engagements.Application.Accounts;
 using InkLink.Engagements.Application.Negotiations;
+using InkLink.Engagements.Application.Payments;
 using InkLink.Engagements.Infrastructure.Integration;
 using InkLink.Engagements.Infrastructure.Persistence;
 using InkLink.Identity.Application;
@@ -83,6 +84,8 @@ public sealed class EngagementFixture : IAsyncLifetime
     private readonly Dictionary<string, string> realTokens = [];
     public void UseRealIdentity(SecurityFixture provider) => RealProvider = provider;
     public Dictionary<string, Guid> Accounts { get; } = [];
+    /// <summary>Artistas que o Payments simulado informa como sem recebedor ativo; os demais podem receber.</summary>
+    public HashSet<Guid> InactiveRecipients { get; } = [];
     public ServiceHost<IdentityProgram> Identity { get; private set; } = null!;
     public ServiceHost<CatalogProgram> Catalog { get; private set; } = null!;
     public ServiceHost<EngagementsProgram> Engagements { get; private set; } = null!;
@@ -129,7 +132,8 @@ public sealed class EngagementFixture : IAsyncLifetime
         Engagements = NewHost();
     }
 
-    public ServiceHost<EngagementsProgram> NewHost(bool identityUnavailable = false, bool catalogUnavailable = false) => new(this, "engagements", identityUnavailable, catalogUnavailable);
+    public ServiceHost<EngagementsProgram> NewHost(bool identityUnavailable = false, bool catalogUnavailable = false, bool paymentsUnavailable = false) =>
+        new(this, "engagements", identityUnavailable, catalogUnavailable, paymentsUnavailable);
     public ServiceHost<GatewayProgram> Gateway() => new(this, "gateway");
 
     public string Token(string user = "alice", string actor = "user", string client = "p04-users", string scope = "", bool expired = false)
@@ -170,6 +174,7 @@ public sealed class EngagementFixture : IAsyncLifetime
         ["Catalog:IdentityAddress"] = "http://identity.test/",
         ["Engagements:IdentityAddress"] = "http://identity.test/",
         ["Engagements:CatalogAddress"] = "http://catalog.test/",
+        ["Engagements:PaymentsAddress"] = "http://payments.test/",
         ["Engagements:ClientSecret"] = ServiceSecret,
         ["Gateway:IdentityAddress"] = "http://identity.test/",
         ["Gateway:CatalogAddress"] = "http://catalog.test/",
@@ -224,7 +229,8 @@ public sealed class EngagementFixture : IAsyncLifetime
 [CollectionDefinition("engagements")]
 public sealed class EngagementCollection : ICollectionFixture<EngagementFixture>;
 
-public sealed class ServiceHost<T>(EngagementFixture fixture, string kind, bool identityUnavailable = false, bool catalogUnavailable = false) : WebApplicationFactory<T> where T : class
+public sealed class ServiceHost<T>(EngagementFixture fixture, string kind, bool identityUnavailable = false, bool catalogUnavailable = false, bool paymentsUnavailable = false)
+    : WebApplicationFactory<T> where T : class
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -240,6 +246,7 @@ public sealed class ServiceHost<T>(EngagementFixture fixture, string kind, bool 
                 services.AddHttpClient<IIdentityDirectory, IdentityDirectory>().ConfigurePrimaryHttpMessageHandler(() => identityUnavailable ? new FailureHandler() : fixture.Identity.Server.CreateHandler());
                 services.AddHttpClient<ICatalogDirectory, CatalogDirectory>().ConfigurePrimaryHttpMessageHandler(() => catalogUnavailable ? new FailureHandler() : fixture.Catalog.Server.CreateHandler());
                 services.AddHttpClient<ServiceTokenClient>().ConfigurePrimaryHttpMessageHandler(() => fixture.RealProvider is null ? new TokenHandler(fixture) : fixture.RealProvider.CreateProviderHandler());
+                services.AddHttpClient<IPaymentsDirectory, PaymentsDirectory>().ConfigurePrimaryHttpMessageHandler(() => paymentsUnavailable ? new FailureHandler() : new RecipientStatusHandler(fixture));
             }
             if (kind == "gateway") services.AddSingleton<IForwarderHttpClientFactory>(new ProxyClient(fixture.Engagements.Server.CreateHandler()));
         });
@@ -257,8 +264,28 @@ internal sealed class TokenHandler(EngagementFixture fixture) : HttpMessageHandl
     {
         var form = await request.Content!.ReadAsStringAsync(cancellationToken);
         Assert.Contains("client_id=inklink-engagements", form); Assert.Contains("client_secret=" + fixture.ServiceSecret, form);
-        Assert.Contains("scope=catalog.engagement-context.read", form); Assert.Contains("grant_type=client_credentials", form);
-        return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = fixture.Token("service-account", "service", "inklink-engagements", "catalog.engagement-context.read") }) };
+        Assert.Contains("grant_type=client_credentials", form);
+        var scope = form.Contains("scope=payments.recipient-status.read", StringComparison.Ordinal) ? "payments.recipient-status.read" : "catalog.engagement-context.read";
+        Assert.Contains("scope=" + scope, form);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { access_token = fixture.Token("service-account", "service", "inklink-engagements", scope) }) };
+    }
+}
+
+/// <summary>Payments simulado para a consulta técnica da situação do recebedor (contratos da P15).</summary>
+internal sealed class RecipientStatusHandler(EngagementFixture fixture) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+        var segments = request.RequestUri!.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(["api", "v1", "internal", "recipients"], segments[..4]);
+        Assert.Equal("status", segments[5]);
+        var artist = Guid.Parse(segments[4]);
+        var active = !fixture.InactiveRecipients.Contains(artist);
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { artistAccountId = artist, status = active ? "active" : "notStarted", canReceive = active })
+        });
     }
 }
 

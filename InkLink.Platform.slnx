@@ -52,6 +52,18 @@
     <Project Path="src/backend/services/Finance/tests/InkLink.Finance.IntegrationTests/InkLink.Finance.IntegrationTests.csproj" />
     <Project Path="src/backend/services/Finance/tests/InkLink.Finance.UnitTests/InkLink.Finance.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/backend/services/Payments/" />
+  <Folder Name="/src/backend/services/Payments/src/">
+    <Project Path="src/backend/services/Payments/src/InkLink.Payments.Api/InkLink.Payments.Api.csproj" />
+    <Project Path="src/backend/services/Payments/src/InkLink.Payments.Application/InkLink.Payments.Application.csproj" />
+    <Project Path="src/backend/services/Payments/src/InkLink.Payments.Domain/InkLink.Payments.Domain.csproj" />
+    <Project Path="src/backend/services/Payments/src/InkLink.Payments.Infrastructure/InkLink.Payments.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/backend/services/Payments/tests/">
+    <Project Path="src/backend/services/Payments/tests/InkLink.Payments.ArchitectureTests/InkLink.Payments.ArchitectureTests.csproj" />
+    <Project Path="src/backend/services/Payments/tests/InkLink.Payments.IntegrationTests/InkLink.Payments.IntegrationTests.csproj" />
+    <Project Path="src/backend/services/Payments/tests/InkLink.Payments.UnitTests/InkLink.Payments.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/backend/services/Identity/" />
   <Folder Name="/src/backend/services/Identity/src/">
     <Project Path="src/backend/services/Identity/src/InkLink.Identity.Api/InkLink.Identity.Api.csproj" />

@@ -58,10 +58,10 @@ Invoke-IntegrationCompose @('exec','-T','object-storage','sh','/opt/inklink/conf
 $ready=$false
 for($i=0;$i -lt 60;$i++){try{$null=Invoke-RestMethod 'https://localhost:5289/realms/inklink/.well-known/openid-configuration' -TimeoutSec 3;$ready=$true;break}catch{Start-Sleep -Seconds 1}}
 if(!$ready){throw 'Integration Keycloak did not become ready over trusted HTTPS.'}
-& "$IntegrationRepo/src/backend/scripts/Sync-KeycloakRealm.ps1" -BaseUri 'https://localhost:5289' -AdminPassword $secrets.KEYCLOAK_ADMIN_PASSWORD
-foreach($service in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Bff'){
+& "$IntegrationRepo/src/backend/scripts/Sync-KeycloakRealm.ps1" -BaseUri 'https://localhost:5289' -AdminPassword $secrets.KEYCLOAK_ADMIN_PASSWORD -RealmFile "$IntegrationRoot/inklink-realm.json"
+foreach($service in 'Identity','Catalog','Engagements','Messaging','Scheduling','Finance','Payments','Bff'){
     $project=if($service -eq 'Bff'){Get-IntegrationProject Bff}else{"$IntegrationRepo/src/backend/services/$service/src/InkLink.$service.Infrastructure/InkLink.$service.Infrastructure.csproj"}
-    $ports=@{Identity=55329;Catalog=55331;Engagements=55332;Messaging=55333;Scheduling=55334;Finance=55335;Bff=55330};$lower=$service.ToLowerInvariant()
+    $ports=@{Identity=55329;Catalog=55331;Engagements=55332;Messaging=55333;Scheduling=55334;Finance=55335;Payments=55336;Bff=55330};$lower=$service.ToLowerInvariant()
     $variable=if($service -eq 'Bff'){'Bff__ConnectionString'}else{$service+'Database__ConnectionString'}
     $environment=@{};$environment[$variable]="Host=127.0.0.1;Port=$($ports[$service]);Database=inklink_$lower;Username=inklink_${lower}_owner;Password=$($secrets[$service.ToUpperInvariant()+'_OWNER_PASSWORD'])"
     $null=Start-IntegrationDotnet -Arguments @('ef','database','update','--no-build','--configuration','Release','--project',$project,'--startup-project',$project) -Environment $environment -Log "$IntegrationRoot/migrate-$service.log" -Wait

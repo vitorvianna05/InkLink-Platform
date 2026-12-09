@@ -43,3 +43,17 @@ if [ -n "${RABBITMQ_IDENTITY_PUBLISHER_PASS:-}" ] && [ -n "${RABBITMQ_CATALOG_CO
   rabbitmqctl set_permissions -p / inklink_identity_publisher '^$' '^inklink\.identity\.events\.v1$' '^$' >/dev/null
   rabbitmqctl set_permissions -p / inklink_catalog_consumer '^$' '^inklink\.catalog\.profile-photos\.retry\.v1$' '^inklink\.catalog\.profile-photos\.v1$' >/dev/null
 fi
+
+# Pagamentos (decisão 0022): Payments publica cobranças pagas ou falhas; Engagements consome para concluir ou liberar o aceite.
+if [ -n "${RABBITMQ_PAYMENTS_PUBLISHER_PASS:-}" ] && [ -n "${RABBITMQ_PAYMENT_CONSUMER_PASS:-}" ]; then
+  for username in inklink_payments_publisher inklink_payment_consumer; do
+    if [ "$username" = inklink_payments_publisher ]; then password="$RABBITMQ_PAYMENTS_PUBLISHER_PASS"; else password="$RABBITMQ_PAYMENT_CONSUMER_PASS"; fi
+    if rabbitmqctl list_users -q | cut -f1 | grep -qx "$username"; then
+      rabbitmqctl change_password "$username" "$password" >/dev/null
+    else
+      rabbitmqctl add_user "$username" "$password" >/dev/null
+    fi
+  done
+  rabbitmqctl set_permissions -p / inklink_payments_publisher '^$' '^inklink\.payments\.events\.v1$' '^$' >/dev/null
+  rabbitmqctl set_permissions -p / inklink_payment_consumer '^$' '^inklink\.engagements\.payments\.retry\.v1$' '^inklink\.engagements\.payments\.v1$' >/dev/null
+fi

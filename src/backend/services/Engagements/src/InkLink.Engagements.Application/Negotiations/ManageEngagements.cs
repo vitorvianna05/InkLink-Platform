@@ -3,11 +3,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using InkLink.Engagements.Application.Accounts;
+using InkLink.Engagements.Application.Payments;
 using InkLink.Engagements.Domain;
 
 namespace InkLink.Engagements.Application.Negotiations;
 
-public sealed class ManageEngagements(ICurrentEngagementsAccount current, IEngagementStore store, ICatalogDirectory catalog)
+public sealed class ManageEngagements(ICurrentEngagementsAccount current, IEngagementStore store, ICatalogDirectory catalog, IPaymentsDirectory payments)
 {
     public async Task<Creation<EngagementView>> RequestAsync(RequestInput input, Guid key, CancellationToken cancellationToken)
     {
@@ -60,14 +61,19 @@ public sealed class ManageEngagements(ICurrentEngagementsAccount current, IEngag
         return page with { NextCursor = page.HasMore ? Convert.ToBase64String(Encoding.UTF8.GetBytes($"v1|{account.Id}|{perspective}|{page.Items[^1].Id}")) : null };
     }
 
-    public Task<Creation<ProposalView>> PresentAsync(Guid id, ProposalInput input, Guid key, CancellationToken cancellationToken)
+    public async Task<Creation<ProposalView>> PresentAsync(Guid id, ProposalInput input, Guid key, CancellationToken cancellationToken)
     {
         var account = AccountAccess.Require(current, artist: true);
         EngagementRules.Id(key, "idempotencyKey");
         input = input with { Description = EngagementRules.Text(input.Description, "description", 4000) };
         EngagementRules.Number(input.Amount, "amount", 9999999.99m);
+        // Toda proposta nova precisa poder ser paga: mínimo da cobrança e recebedor ativo no Payments (decisão 0022, pontos 15 e 22).
+        if (input.Amount < PaymentRules.MinimumAmount)
+            throw EngagementsFailure.Invalid("amount", $"Minimum amount is {PaymentRules.MinimumAmount.ToString("0.00", CultureInfo.InvariantCulture)}.");
         var fingerprint = Fingerprint(new { input.Description, Amount = input.Amount.ToString("G29", CultureInfo.InvariantCulture) });
-        return store.ChangeAsync(id, account.Id, true, key, null, (engagement, proposals) =>
+        if (!await store.HasProposalRequestAsync(id, key, cancellationToken) && !await payments.CanReceiveAsync(account.Id, cancellationToken))
+            throw new EngagementsFailure(EngagementsError.Conflict, "engagements.artist_cannot_receive");
+        return await store.ChangeAsync(id, account.Id, true, key, null, (engagement, proposals) =>
         {
             var repeated = proposals.SingleOrDefault(p => p.RequestKey == key);
             if (repeated is not null)
@@ -82,16 +88,6 @@ public sealed class ManageEngagements(ICurrentEngagementsAccount current, IEngag
             return new EngagementChange<Creation<ProposalView>>(new(View(proposal), true), proposal);
         }, cancellationToken);
     }
-
-    public Task<ProposalView> AcceptAsync(Guid id, Guid proposalId, CancellationToken cancellationToken) =>
-        store.ChangeAsync(id, AccountAccess.Require(current).Id, false, null, proposalId, (engagement, proposals) =>
-        {
-            // The locked snapshot includes the current proposal. Distinguish an old version from a foreign ID without exposing another engagement.
-            var proposal = proposals.SingleOrDefault(p => p.Id == proposalId) ?? throw NotFound();
-            try { engagement.Accept(proposal, DateTimeOffset.UtcNow); }
-            catch (InvalidOperationException exception) { throw new EngagementsFailure(EngagementsError.Conflict, exception.Message); }
-            return new EngagementChange<ProposalView>(View(proposal));
-        }, cancellationToken);
 
     public async Task<ProposalView> ReadProposalAsync(Guid id, Guid proposalId, CancellationToken cancellationToken) =>
         await store.ReadProposalAsync(id, proposalId, AccountAccess.Require(current).Id, cancellationToken) ?? throw NotFound();

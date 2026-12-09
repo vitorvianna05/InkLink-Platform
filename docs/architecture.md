@@ -163,7 +163,7 @@ Cada serviço implementado deve preservar fronteiras de execução, contratos e 
 
 ### 4.8 Pagamentos (Payments)
 
-Responsável pela cobrança da plataforma, conforme a [decisão 0022](decisions/0022-monetization-pagarme.md). Implementação prevista em P15.
+Responsável pela cobrança da plataforma, conforme a [decisão 0022](decisions/0022-monetization-pagarme.md). Implementação em P15.
 
 - Mantém a conta de recebimento do artista no provedor, as cobranças, a divisão entre a taxa da plataforma (10%) e a parte do artista, as tentativas, os reembolsos e as notificações do provedor.
 - Calcula taxa e parte do artista em centavos, com a taxa vigente guardada em cada cobrança, e envia ao provedor quantias absolutas.
@@ -373,7 +373,7 @@ Reservar ou encerrar um atendimento não registra automaticamente recebimento fi
 
 ### 8.7 Aceite com pagamento
 
-Fluxo proposto na [decisão 0022](decisions/0022-monetization-pagarme.md), a aprovar antes da implementação em P15:
+Fluxo aprovado na [decisão 0022](decisions/0022-monetization-pagarme.md) em 09/12/2026 e implementado em P15:
 
 1. O cliente aciona "Aceitar e pagar" na proposta vigente, escolhendo Pix ou cartão de crédito à vista.
 2. Pagamentos pede a Atendimentos a reserva da proposta para pagamento; Atendimentos valida o cliente participante e a proposta vigente, que passa a `PaymentPending` e não pode ser substituída.
@@ -501,7 +501,7 @@ Continuam abertas, sem bloquear esta fundação:
 - Detalhes de organização que surgirem além da estrutura inicial aprovada na decisão 0001. Nomes técnicos definidos: Identity, Catalog, Engagements, Scheduling, Messaging e Finance.
 - Compartilhamento de código entre web, iOS e Android, estrutura React Native, ferramentas e processos de publicação por canal.
 - Operação de produção do Keycloak/BFF e políticas adicionais de conta. A base, o cadastro administrativo, funções e sessão inicial foram definidos na decisão 0007 e implementados em P02. O cadastro pelo próprio usuário, os provedores de e-mail e SMS e a política dos códigos de confirmação serão definidos em T10.22.
-- Monetização: modelo, provedor, contexto responsável e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Continuam em aberto os pontos 1–22 da decisão, entre eles reembolso, contestação, repasse ao artista, integração com Gestão financeira, reconciliação, estados e falhas da cobrança, contratos, efeitos em Agenda e encerramento, escopo PCI e retenção de dados.
+- Monetização: modelo, provedor, contexto responsável e efeito no aceite definidos na [decisão 0022](decisions/0022-monetization-pagarme.md). Propostas técnicas e pontos 2 (proposta inicial), 10–17, 20 e 22 aprovados ou decididos em 09/12/2026. Continuam em aberto reembolso, repasse ao artista, integração com Gestão financeira, aspectos fiscais, termos, antifraude, contratação, aplicativos, pagamento por fora, operação e retenção de dados (pontos 1, 3–9, 18, 19 e 21).
 - Evolução das versões fixadas nos arquivos de dependências e detalhes da restrição de intervalos de Agenda, conforme a base aprovada na decisão 0002.
 - Evolução operacional de RabbitMQ/Outbox definidos na decisão 0010 e coordenação distribuída de encerramento implementada em P07, conforme decisão 0013. O Gateway inicial utiliza YARP, conforme decisão 0007.
 - Contratos específicos de recursos e eventos. As convenções HTTP e de versionamento público já estão aprovadas na decisão 0005.

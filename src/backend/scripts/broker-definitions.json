@@ -55,6 +55,23 @@
         "x-dead-letter-exchange": "",
         "x-dead-letter-routing-key": "inklink.catalog.profile-photos.invalid.v1"
       }
+    },
+    {
+      "name": "inklink.engagements.payments.invalid.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "inklink.engagements.payments.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "inklink.engagements.payments.invalid.v1"
+      }
     }
   ],
   "exchanges": [
@@ -111,6 +128,24 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "inklink.payments.events.v1",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "inklink.engagements.payments.retry.v1",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "bindings": [
@@ -158,6 +193,30 @@
       "source": "inklink.catalog.profile-photos.retry.v1",
       "vhost": "/",
       "destination": "inklink.catalog.profile-photos.v1",
+      "destination_type": "queue",
+      "routing_key": "retry",
+      "arguments": {}
+    },
+    {
+      "source": "inklink.payments.events.v1",
+      "vhost": "/",
+      "destination": "inklink.engagements.payments.v1",
+      "destination_type": "queue",
+      "routing_key": "payment.charge-paid",
+      "arguments": {}
+    },
+    {
+      "source": "inklink.payments.events.v1",
+      "vhost": "/",
+      "destination": "inklink.engagements.payments.v1",
+      "destination_type": "queue",
+      "routing_key": "payment.charge-failed",
+      "arguments": {}
+    },
+    {
+      "source": "inklink.engagements.payments.retry.v1",
+      "vhost": "/",
+      "destination": "inklink.engagements.payments.v1",
       "destination_type": "queue",
       "routing_key": "retry",
       "arguments": {}

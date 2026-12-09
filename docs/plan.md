@@ -18,7 +18,7 @@ Princípios de execução:
 - Introduzir autenticação, autorização, testes e observabilidade junto das funcionalidades que precisam deles.
 - Preservar autonomia dos serviços, sem bancos compartilhados por acesso direto ou bibliotecas com entidades de negócio comuns.
 - Definir ferramentas quando forem necessárias à próxima entrega, sem transformar todas as decisões futuras em bloqueios iniciais.
-- A cobrança da plataforma é uma taxa de 10% sobre o valor da tatuagem, paga pelo cliente no aceite, com Pagar.me e o serviço Payments ([decisão 0022](decisions/0022-monetization-pagarme.md)). A implementação (P15) só começa após a aprovação das propostas técnicas dessa decisão.
+- A cobrança da plataforma é uma taxa de 10% sobre o valor da tatuagem, paga pelo cliente no aceite, com Pagar.me e o serviço Payments ([decisão 0022](decisions/0022-monetization-pagarme.md)). As propostas técnicas foram aprovadas em 09/12/2026, e a implementação segue em P15.
 
 ## 2. Marcos e sequência de referência
 
@@ -405,7 +405,7 @@ T09.01 consolidou exemplos e compatibilidade dos contratos atuais; incrementos f
 
 ### P15 — Implementar a cobrança da plataforma
 
-**Prioridade:** a definir pelo responsável em relação a P11–P13. **Dependências:** T10.27 com as propostas da [decisão 0022](decisions/0022-monetization-pagarme.md) aprovadas; P04 e P10. **Situação:** pendente.
+**Prioridade:** a definir pelo responsável em relação a P11–P13. **Dependências:** T10.27 com as propostas da [decisão 0022](decisions/0022-monetization-pagarme.md) aprovadas (concluída em 09/12/2026); P04 e P10. **Situação:** em implementação.
 
 **Objetivo:** cobrar pela plataforma o valor total da proposta no aceite, com 10% para a InkLink e 90% para o artista, mantendo o provedor substituível.
 
@@ -459,7 +459,7 @@ A conclusão de uma etapa não significa a conclusão automática das etapas dep
 
 ## 8. Próxima ação
 
-P00–P09 e o incremento GW estão concluídos nos recortes documentados. M1–M5 atingidos no backend; a [verificação P09](verification/p09.md) consolida o aceite técnico local, seus resultados e limitações. P10 atingiu M6 no recorte local, conforme a [verificação P10](verification/p10.md); cadastro com confirmação de contato e revisão dos textos de cobrança (T10.22–T10.25) foram concluídos em 06/11/2026; provedor de SMS e texto definitivo dos termos ficam para decisão própria. Por prioridade do responsável, P14 (gestão de estúdios) está em implementação na branch `dev`; as quatro tarefas aguardam validação final e registro de evidências em `docs/verification`. A monetização foi definida na [decisão 0022](decisions/0022-monetization-pagarme.md) (taxa de 10% sobre a transação, Pagar.me e serviço Payments); suas propostas técnicas e pontos em aberto aguardam aprovação antes de P15. P11–P13, aplicativos móveis, e a operação de produção permanecem pendentes.
+P00–P09 e o incremento GW estão concluídos nos recortes documentados. M1–M5 atingidos no backend; a [verificação P09](verification/p09.md) consolida o aceite técnico local, seus resultados e limitações. P10 atingiu M6 no recorte local, conforme a [verificação P10](verification/p10.md); cadastro com confirmação de contato e revisão dos textos de cobrança (T10.22–T10.25) foram concluídos em 06/11/2026; provedor de SMS e texto definitivo dos termos ficam para decisão própria. Por prioridade do responsável, P14 (gestão de estúdios) está em implementação na branch `dev`; as quatro tarefas aguardam validação final e registro de evidências em `docs/verification`. A monetização foi definida na [decisão 0022](decisions/0022-monetization-pagarme.md) (taxa de 10% sobre a transação, Pagar.me e serviço Payments); suas propostas técnicas foram aprovadas em 09/12/2026 e P15 está em implementação, com os pontos em aberto restantes reservados às tarefas que dependem deles. P11–P13, aplicativos móveis, e a operação de produção permanecem pendentes.
 
 GetMyProfile possui transporte autenticado, atualização controlada de nome, vínculo externo/interno e funções locais. Keycloak, Gateway e BFF estão integrados e verificados em P02. Os próximos fluxos continuam priorizando backend, com autorização própria em cada serviço.
 

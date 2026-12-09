@@ -96,6 +96,21 @@ public sealed class EfEngagementStore(EngagementsDbContext database) : IEngageme
         return mutation.Result;
     }
 
+    public Task<bool> HasProposalRequestAsync(Guid id, Guid requestKey, CancellationToken cancellationToken) =>
+        database.Proposals.AnyAsync(p => p.EngagementId == id && p.RequestKey == requestKey, cancellationToken);
+
+    public async Task<T> ChangeForPaymentAsync<T>(Guid id, Guid proposalId, Func<Engagement, Proposal?, T> change, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var engagement = await database.Engagements.FromSqlInterpolated($"SELECT * FROM engagements.engagements WHERE \"Id\" = {id} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken) ?? throw ManageEngagements.NotFound();
+        var proposal = await database.Proposals.SingleOrDefaultAsync(p => p.EngagementId == id && p.Id == proposalId, cancellationToken);
+        var result = change(engagement, proposal);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     private async Task<Engagement> LockAsync(Guid id, Guid account, bool artist, CancellationToken cancellationToken)
     {
         // Restrict access in the locking query; third-party IDs never expose participant data.

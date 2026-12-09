@@ -1,6 +1,6 @@
 # InkLink-Platform
 
-Nova aplicação InkLink, criada do zero e separada do protótipo. Backend em .NET 10 com os serviços Identity, Catalog, Engagements, Messaging, Scheduling e Finance, além de Gateway e BFF web.
+Nova aplicação InkLink, criada do zero e separada do protótipo. Backend em .NET 10 com os serviços Identity, Catalog, Engagements, Messaging, Scheduling, Finance e Payments, além de Gateway e BFF web. A cobrança no aceite (P15, [decisão 0022](docs/decisions/0022-monetization-pagarme.md)) está descrita em [payments.md](docs/development/payments.md).
 
 P00–P09 concluídas nos recortes documentados. **M5 técnico do backend atingido no ambiente local isolado.** P10 em andamento: [website React](src/frontends/web/README.md) implementado e verificado por testes automatizados e no navegador; quatro cenários com backend real aprovados, com homologação restante de T10.10 pendente ([verificação P10](docs/verification/p10.md)). iOS e Android em React Native permanecem posteriores. O código do protótipo não é base da implementação.
 

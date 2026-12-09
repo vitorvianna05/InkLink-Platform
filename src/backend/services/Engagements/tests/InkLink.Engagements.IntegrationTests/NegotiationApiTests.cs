@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using InkLink.Engagements.Application.Negotiations;
+using InkLink.Engagements.Application.Payments;
 using InkLink.Engagements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -41,6 +42,13 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         return http.SendAsync(request);
     }
 
+    private async Task<HttpResponseMessage> HoldAsync(Guid engagement, Guid proposal, Guid charge, Guid client)
+    {
+        using var http = fixture.Engagements.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Token("payments-service", "service", "inklink-payments", "engagements.payment-hold.write"));
+        return await http.PutAsJsonAsync($"/api/v1/internal/engagements/{engagement}/proposals/{proposal}/payment-hold", new PaymentHoldInput(charge, client));
+    }
+
     // Records com listas comparam a lista por referência; Studios é comparada elemento a elemento.
     private static void AssertSameSnapshot(CatalogSnapshot expected, CatalogSnapshot actual)
     {
@@ -60,11 +68,10 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
     {
         using var client = Client(); using var artist = Client("bob");
         var e = await RequestAsync(client); var p = await ProposeAsync(artist, e.Id);
-        var path = $"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance";
-        var accepted = await client.PutAsync(path, null); Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
-        var first = await accepted.Content.ReadFromJsonAsync<ProposalView>();
-        var again = await (await client.PutAsync(path, null)).Content.ReadFromJsonAsync<ProposalView>();
-        Assert.Equal(first, again);
+        var paidAt = InkLink.Engagements.Domain.EngagementRules.Instant(DateTimeOffset.UtcNow.AddSeconds(-5));
+        await PaymentAcceptance.AcceptAsync(fixture.Engagements.Services, e.Id, p.Id, e.ClientId, paidAt);
+        var accepted = (await client.GetFromJsonAsync<ProposalView>($"/api/v2/engagements/{e.Id}/proposals/{p.Id}"))!;
+        Assert.Equal("Accepted", accepted.State); Assert.Equal(paidAt, accepted.AcceptedAt);
         using var host = fixture.NewHost(); using var fresh = host.CreateClient(); fresh.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Token("bob"));
         var result = await fresh.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}");
         Assert.Equal("Agreed", result!.State); Assert.Equal("Accepted", result.CurrentProposal!.State);
@@ -72,7 +79,7 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         var location = await artist.GetAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}"); Assert.Equal(HttpStatusCode.OK, location.StatusCode);
         await using var database = fixture.CreateOwnerContext();
         Assert.Equal(1, await database.Proposals.CountAsync(x => x.EngagementId == e.Id));
-        Assert.Equal(new[] { "engagements", "proposals", "outbox", "reservation_inbox", "reservation_receipts", "lifecycle_operations", "__ef_migrations_history" }.Order(), database.Model.GetEntityTypes().Select(t => t.GetTableName()!).Append("__ef_migrations_history").Order());
+        Assert.Equal(new[] { "engagements", "proposals", "outbox", "reservation_inbox", "reservation_receipts", "lifecycle_operations", "payment_inbox", "__ef_migrations_history" }.Order(), database.Model.GetEntityTypes().Select(t => t.GetTableName()!).Append("__ef_migrations_history").Order());
     }
 
     [Fact]
@@ -80,8 +87,8 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
     {
         using var client = Client(); using var artist = Client("bob");
         var e = await RequestAsync(client); var first = await ProposeAsync(artist, e.Id); var second = await ProposeAsync(artist, e.Id, amount: 600);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{first.Id}/acceptance", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{second.Id}/acceptance", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await HoldAsync(e.Id, first.Id, Guid.CreateVersion7(), e.ClientId)).StatusCode);
+        await PaymentAcceptance.AcceptAsync(fixture.Engagements.Services, e.Id, second.Id, e.ClientId);
         Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(artist, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Outra", 700), Guid.NewGuid())).StatusCode);
         var result = await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}");
         var history = await client.GetFromJsonAsync<Page<ProposalView>>($"/api/v2/engagements/{e.Id}/proposals");
@@ -125,14 +132,14 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         var e = await RequestAsync(client); var p = await ProposeAsync(artist, e.Id);
         Assert.Equal(fixture.Accounts["alice"], e.ClientId); Assert.Equal(fixture.Accounts["bob"], e.ArtistAccountId);
         Assert.Equal(HttpStatusCode.NotFound, (await third.GetAsync($"/api/v2/engagements/{e.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await third.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await artist.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await HoldAsync(e.Id, p.Id, Guid.CreateVersion7(), fixture.Accounts["carol"])).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await HoldAsync(e.Id, p.Id, Guid.CreateVersion7(), e.ArtistAccountId)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Forjada", 100), Guid.NewGuid())).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(third, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Forjada", 100), Guid.NewGuid())).StatusCode);
         third.DefaultRequestHeaders.Add("X-User-Id", e.ClientId.ToString()); third.DefaultRequestHeaders.Add("X-Roles", "Artist");
         Assert.Equal(HttpStatusCode.NotFound, (await third.GetAsync($"/api/v2/engagements/{e.Id}")).StatusCode);
         var other = await RequestAsync(client);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsync($"/api/v2/engagements/{other.Id}/proposals/{p.Id}/acceptance", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await HoldAsync(other.Id, p.Id, Guid.CreateVersion7(), e.ClientId)).StatusCode);
         Assert.Equal("Negotiating", (await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"))!.State);
     }
 
@@ -225,14 +232,15 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_acceptance_and_replacement_have_a_consistent_order()
+    public async Task Concurrent_payment_hold_and_replacement_have_a_consistent_order()
     {
         using var client = Client(); using var artist = Client("bob"); var e = await RequestAsync(client); var p = await ProposeAsync(artist, e.Id);
-        var results = await Task.WhenAll(client.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null), PostAsync(artist, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Nova", 800), Guid.NewGuid()));
+        var results = await Task.WhenAll(HoldAsync(e.Id, p.Id, Guid.CreateVersion7(), e.ClientId), PostAsync(artist, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Nova", 800), Guid.NewGuid()));
         var current = (await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"))!;
         if (results[0].StatusCode == HttpStatusCode.OK)
         {
-            Assert.Equal(HttpStatusCode.Conflict, results[1].StatusCode); Assert.Equal("Agreed", current.State); Assert.Equal(p.Id, current.CurrentProposal!.Id);
+            Assert.Equal(HttpStatusCode.Conflict, results[1].StatusCode); Assert.Equal("Negotiating", current.State);
+            Assert.Equal(p.Id, current.CurrentProposal!.Id); Assert.Equal("PaymentPending", current.CurrentProposal.State);
         }
         else
         {
@@ -244,14 +252,16 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_proposals_and_acceptances_are_idempotent()
+    public async Task Concurrent_proposals_and_payment_holds_are_idempotent()
     {
         using var client = Client(); using var artist = Client("bob"); var e = await RequestAsync(client); var key = Guid.NewGuid();
         var proposals = await Task.WhenAll(PostAsync(artist, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Uma", 400), key), PostAsync(artist, $"/api/v2/engagements/{e.Id}/proposals", new ProposalInput("Uma", 400), key));
         Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Created }, proposals.Select(p => p.StatusCode).Order());
         var p = (await proposals[0].Content.ReadFromJsonAsync<ProposalView>())!;
-        var results = await Task.WhenAll(client.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null), client.PutAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}/acceptance", null));
+        var charge = Guid.CreateVersion7();
+        var results = await Task.WhenAll(HoldAsync(e.Id, p.Id, charge, e.ClientId), HoldAsync(e.Id, p.Id, charge, e.ClientId));
         Assert.All(results, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(await results[0].Content.ReadAsStringAsync(), await results[1].Content.ReadAsStringAsync());
         Assert.Equal(3, (await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"))!.Revision);
     }
 
@@ -387,8 +397,8 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         var list = (await client.GetFromJsonAsync<JsonObject>("/api/v2/engagements?limit=100"))!;
         Assert.All(list["items"]!.AsArray(), item => Assert.False(item!.AsObject().ContainsKey("proposals")));
         Assert.Equal("Superseded", (await client.GetFromJsonAsync<ProposalView>(path + "/" + firstId))!.State);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsync(path + $"/{firstId}/acceptance", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync(path + $"/{lastId}/acceptance", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await HoldAsync(e.Id, firstId, Guid.CreateVersion7(), e.ClientId)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await HoldAsync(e.Id, lastId, Guid.CreateVersion7(), e.ClientId)).StatusCode);
     }
 
     [Fact]
@@ -425,7 +435,7 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         Assert.Contains("00000000", request["artistId"]!["pattern"]!.GetValue<string>());
         var proposal = schemas["ProposalInput"]!["properties"]!;
         Assert.Equal(4000, proposal["description"]!["maxLength"]!.GetValue<int>());
-        Assert.Equal(0.01m, proposal["amount"]!["minimum"]!.GetValue<decimal>());
+        Assert.Equal(100m, proposal["amount"]!["minimum"]!.GetValue<decimal>());
         Assert.Equal(9999999.99m, proposal["amount"]!["maximum"]!.GetValue<decimal>());
         Assert.Equal(0.01m, proposal["amount"]!["multipleOf"]!.GetValue<decimal>());
         Assert.NotNull(schema["paths"]!["/api/v2/engagements/{id}/proposals"]!["get"]);
