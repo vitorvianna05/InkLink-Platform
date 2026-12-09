@@ -1,3 +1,4 @@
+using InkLink.Engagements.Application.Negotiations;
 using InkLink.Engagements.Domain;
 
 namespace InkLink.Engagements.UnitTests;
@@ -6,6 +7,28 @@ public sealed class NegotiationTests
 {
     private static Engagement New() => Engagement.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, "Ideia", "Braço", 12, "{}", Guid.NewGuid(), "fingerprint", DateTimeOffset.UtcNow);
     private static Proposal Offer(Engagement e) => Proposal.Create(e.Id, Guid.NewGuid(), "hash", "Sessão", 300, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public void V3_snapshot_preserves_legacy_studio_without_rewriting_history()
+    {
+        var legacy = View(new CatalogSnapshot(Guid.NewGuid(), "Artista", "Estúdio antigo", "São Paulo", 300, null));
+        var current = EngagementViewV3.From(legacy);
+        Assert.Empty(current.Catalog.Studios);
+        Assert.Equal("Estúdio antigo", current.Catalog.LegacyStudio);
+        Assert.Equal("Estúdio antigo", legacy.Catalog.Studio);
+    }
+
+    [Fact]
+    public void V3_snapshot_keeps_all_association_ids_and_names()
+    {
+        var studios = new[] { new StudioSnapshot(Guid.CreateVersion7(), "Central"), new StudioSnapshot(Guid.CreateVersion7(), "Zona Sul") };
+        var current = EngagementViewV3.From(View(new CatalogSnapshot(Guid.NewGuid(), "Artista", "Central", "São Paulo", 300, null, studios)));
+        Assert.Equal(studios, current.Catalog.Studios);
+        Assert.Null(current.Catalog.LegacyStudio);
+    }
+
+    private static EngagementView View(CatalogSnapshot snapshot) => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Ideia", "Braço", 12,
+        snapshot, "Negotiating", DateTimeOffset.UtcNow, 1, null, null);
 
     [Fact]
     public void New_request_can_negotiate_before_acceptance()

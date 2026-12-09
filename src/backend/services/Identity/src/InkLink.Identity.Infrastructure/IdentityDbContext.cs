@@ -29,6 +29,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             entity.HasKey(profile => profile.Id);
             entity.Property(profile => profile.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(profile => profile.IsArtist).HasColumnName("is_artist").HasDefaultValue(false);
+            entity.Property(profile => profile.IsAdmin).HasColumnName("is_admin").HasDefaultValue(false);
             entity.Property(profile => profile.DisplayName).HasColumnName("display_name").IsRequired();
             entity.Property(profile => profile.PhotoKey).HasColumnName("photo_key").HasMaxLength(200);
             entity.Property(profile => profile.PhotoPublic).HasColumnName("photo_public").HasDefaultValue(false);

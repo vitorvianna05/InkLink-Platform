@@ -23,7 +23,7 @@ export const catalogKeys = {
 export function useFeaturedArtists() {
   return useQuery({
     queryKey: catalogKeys.featured,
-    queryFn: ({ signal }) => getJson<Page<ArtistCard>>('/api/v1/artists', { query: { limit: 6 }, signal }),
+    queryFn: ({ signal }) => getJson<Page<ArtistCard>>('/api/v2/artists', { query: { limit: 6 }, signal }),
   });
 }
 
@@ -34,7 +34,7 @@ export function useArtistSearch(criteria: SearchCriteria | null) {
     enabled: criteria !== null,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
-      getJson<Page<ArtistCard>>('/api/v1/artists/search', {
+      getJson<Page<ArtistCard>>('/api/v2/artists/search', {
         query: {
           term: criteria?.term,
           style: criteria?.style,
@@ -59,12 +59,12 @@ export function useSuggestions(term: string, enabled = true) {
     queryKey: catalogKeys.suggestions(trimmed),
     enabled: enabled && trimmed.length > 0,
     staleTime: 30_000,
-    queryFn: ({ signal }) => getJson<Suggestion[]>('/api/v1/artists/suggestions', { query: { term: trimmed, limit: 8 }, signal }),
+    queryFn: ({ signal }) => getJson<Suggestion[]>('/api/v2/artists/suggestions', { query: { term: trimmed, limit: 8 }, signal }),
   });
 }
 
 export function useArtist(id: string, enabled = true) {
-  return useQuery({ queryKey: catalogKeys.artist(id), enabled: enabled && Boolean(id), queryFn: ({ signal }) => getJson<ArtistProfile>(`/api/v1/artists/${id}`, { signal }) });
+  return useQuery({ queryKey: catalogKeys.artist(id), enabled: enabled && Boolean(id), queryFn: ({ signal }) => getJson<ArtistProfile>(`/api/v2/artists/${id}`, { signal }) });
 }
 
 export function useArtworks(id: string, kind: ArtworkKind, enabled = true) {
@@ -73,7 +73,7 @@ export function useArtworks(id: string, kind: ArtworkKind, enabled = true) {
     enabled,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
-      getJson<Page<Artwork>>(`/api/v1/artists/${id}/${kind}`, { query: { limit: 12, cursor: pageParam }, signal }),
+      getJson<Page<Artwork>>(`/api/v2/artists/${id}/${kind}`, { query: { limit: 12, cursor: pageParam }, signal }),
     getNextPageParam: (last) => (last.hasMore ? last.nextCursor : null),
   });
 }
@@ -87,7 +87,7 @@ export function useFavorites(enabled: boolean) {
       const items: ArtistCard[] = [];
       let cursor: string | null = null;
       for (let i = 0; i < 10; i++) {
-        const page: Page<ArtistCard> = await getJson<Page<ArtistCard>>('/api/v1/favorites', { query: { limit: 100, cursor }, signal });
+        const page: Page<ArtistCard> = await getJson<Page<ArtistCard>>('/api/v2/favorites', { query: { limit: 100, cursor }, signal });
         items.push(...page.items);
         if (!page.hasMore) break;
         cursor = page.nextCursor;
@@ -110,7 +110,7 @@ export function useToggleFavorite() {
 export function usePublishArtist() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: ArtistInput) => request<ArtistProfile>('/api/v1/artists/me', { method: 'PUT', body: input }).then((r) => r.data),
+    mutationFn: (input: ArtistInput) => request<ArtistProfile>('/api/v2/artists/me', { method: 'PUT', body: input }).then((r) => r.data),
     onSuccess: (profile) => {
       client.setQueryData(catalogKeys.artist(profile.id), profile);
       void client.invalidateQueries({ queryKey: ['catalog'] });

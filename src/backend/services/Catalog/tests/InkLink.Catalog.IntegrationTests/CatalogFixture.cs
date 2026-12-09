@@ -52,18 +52,20 @@ public sealed class CatalogFixture : IAsyncLifetime
         }
         Identity = new SecurityIdentityHost(Security);
         using var http = Identity.CreateClient();
-        foreach (var name in new[] { "alice", "bob", "unprovisioned" })
+        // dana é Admin sem Artist: a função é concedida pela Identity e não depende de perfil publicado.
+        foreach (var name in new[] { "alice", "bob", "unprovisioned", "dana" })
         {
             var token = (await Security.TokenAsync(name))["access_token"]!.GetValue<string>();
             Tokens[name] = token;
             http.DefaultRequestHeaders.Authorization = new("Bearer", token);
             Assert.Equal(System.Net.HttpStatusCode.OK, (await http.GetAsync("/api/v1/profiles/me")).StatusCode);
-            if (name != "unprovisioned")
-            {
-                using var scope = Identity.Services.CreateScope();
-                var activate = new ActivateArtist(scope.ServiceProvider.GetRequiredService<IAccountStore>());
-                Assert.True(await activate.ExecuteAsync(Security.Authority, new JsonWebToken(token).Subject, default));
-            }
+            if (name == "unprovisioned") continue;
+            using var scope = Identity.Services.CreateScope();
+            var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+            var subject = new JsonWebToken(token).Subject;
+            Assert.True(name == "dana"
+                ? await new ActivateAdmin(accounts).ExecuteAsync(Security.Authority, subject, default)
+                : await new ActivateArtist(accounts).ExecuteAsync(Security.Authority, subject, default));
         }
     }
 
@@ -140,9 +142,22 @@ public sealed class CatalogScenario : IDisposable
     public async Task<Guid> PublishAsync(string user = "alice", string name = "Rafael Moura", string city = "São Paulo", decimal price = 300, string[]? styles = null, string studio = "Estúdio Central")
     {
         SignIn(user);
-        var response = await Http.PutAsJsonAsync("/api/v1/artists/me", new { name, studio, city, biography = "Trabalhos autorais.", styles = styles ?? ["Blackwork"], startingPrice = price });
+        var response = await Http.PutAsJsonAsync("/api/v2/artists/me", new { name, city, biography = "Trabalhos autorais.", styles = styles ?? ["Blackwork"], startingPrice = price });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var id = (await response.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
+        if (!string.IsNullOrWhiteSpace(studio))
+        {
+            var studioId = Guid.CreateVersion7();
+            var normalized = InkLink.Catalog.Domain.SearchText.Normalize(studio);
+            await using var connection = new NpgsqlConnection(OwnerConnection);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("INSERT INTO catalog.studios (\"Id\", \"Name\") VALUES (@studio, @name); INSERT INTO catalog.artist_studios (\"StudioId\", \"ArtistId\") VALUES (@studio, @artist); INSERT INTO catalog.search_terms (\"ArtistId\", \"Category\", \"Value\", \"Normalized\") VALUES (@artist, 'studio', @name, @normalized)", connection);
+            command.Parameters.AddWithValue("studio", studioId);
+            command.Parameters.AddWithValue("artist", id);
+            command.Parameters.AddWithValue("name", studio);
+            command.Parameters.AddWithValue("normalized", normalized);
+            await command.ExecuteNonQueryAsync();
+        }
         return id;
     }
 

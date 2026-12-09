@@ -36,20 +36,23 @@ public sealed class CatalogApiTests(CatalogFixture fixture)
     {
         using var scenario = await fixture.CreateAsync();
         var http = throughGateway ? scenario.Proxied : scenario.Http;
-        var input = new { name = "Artista", studio = "Estúdio", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 200 };
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PutAsJsonAsync("/api/v1/artists/me", input)).StatusCode);
+        var input = new { name = "Artista", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 200 };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PutAsJsonAsync("/api/v2/artists/me", input)).StatusCode);
         scenario.SignIn("unprovisioned", throughGateway);
         http.DefaultRequestHeaders.Add("X-Roles", "Artist");
         http.DefaultRequestHeaders.Add("X-User-Id", Guid.NewGuid().ToString());
-        Assert.Equal(HttpStatusCode.Forbidden, (await http.PutAsJsonAsync("/api/v1/artists/me", input)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.PutAsJsonAsync("/api/v2/artists/me", input)).StatusCode);
         scenario.SignIn("alice", throughGateway);
-        var forged = await http.PutAsJsonAsync("/api/v1/artists/me", new { input.name, input.studio, input.city, input.biography, input.styles, input.startingPrice, ownerId = Guid.NewGuid() });
+        var forged = await http.PutAsJsonAsync("/api/v2/artists/me", new { input.name, input.city, input.biography, input.styles, input.startingPrice, ownerId = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
-        var created = await http.PutAsJsonAsync("/api/v1/artists/me/", input);
+        // Vínculos com estúdios são geridos pelo Admin; o perfil v2 não aceita o campo legado.
+        var withStudio = await http.PutAsJsonAsync("/api/v2/artists/me", new { input.name, studio = "Estúdio", input.city, input.biography, input.styles, input.startingPrice });
+        Assert.Equal(HttpStatusCode.BadRequest, withStudio.StatusCode);
+        var created = await http.PutAsJsonAsync("/api/v2/artists/me/", input);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(created.Headers.Location)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await http.PutAsJsonAsync("/api/v1/artists/me", input)).StatusCode);
-        var page = (await http.GetFromJsonAsync<JsonObject>("/api/v1/artists"))!;
+        Assert.Equal(HttpStatusCode.OK, (await http.PutAsJsonAsync("/api/v2/artists/me", input)).StatusCode);
+        var page = (await http.GetFromJsonAsync<JsonObject>("/api/v2/artists"))!;
         Assert.Single(page["items"]!.AsArray());
         Assert.DoesNotContain("ownerId", await created.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
     }
@@ -372,8 +375,8 @@ public sealed class CatalogApiTests(CatalogFixture fixture)
     {
         using var scenario = await fixture.CreateAsync();
         scenario.SignIn("alice");
-        var input = new { name = "Artista", studio = "Estúdio", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 100 };
-        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => scenario.Http.PutAsJsonAsync("/api/v1/artists/me", input)));
+        var input = new { name = "Artista", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 100 };
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => scenario.Http.PutAsJsonAsync("/api/v2/artists/me", input)));
         Assert.Single(results, result => result.StatusCode == HttpStatusCode.Created);
         Assert.All(results, result => Assert.Contains(result.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Conflict }));
         Assert.Equal(1, (await scenario.Http.GetFromJsonAsync<JsonObject>("/api/v1/artists"))!["total"]!.GetValue<int>());
@@ -424,9 +427,9 @@ public sealed class CatalogApiTests(CatalogFixture fixture)
     {
         using var scenario = await fixture.CreateAsync();
         scenario.SignIn("alice");
-        var input = new { name = "A", studio = "B", city = "C", biography = "D", styles = new[] { "Blackwork" } };
-        Assert.Equal(HttpStatusCode.BadRequest, (await scenario.Http.PutAsJsonAsync("/api/v1/artists/me", input)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await scenario.Http.PutAsJsonAsync("/api/v1/artists/me", new { input.name, input.studio, input.city, input.biography, styles = new[] { "Blackwork", "BLACKWORK" }, startingPrice = 100 })).StatusCode);
+        var input = new { name = "A", city = "C", biography = "D", styles = new[] { "Blackwork" } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await scenario.Http.PutAsJsonAsync("/api/v2/artists/me", input)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await scenario.Http.PutAsJsonAsync("/api/v2/artists/me", new { input.name, input.city, input.biography, styles = new[] { "Blackwork", "BLACKWORK" }, startingPrice = 100 })).StatusCode);
         Assert.Empty((await scenario.Http.GetFromJsonAsync<JsonObject>("/api/v1/artists"))!["items"]!.AsArray());
     }
 
@@ -458,12 +461,14 @@ public sealed class CatalogApiTests(CatalogFixture fixture)
     {
         using var scenario = await fixture.CreateAsync();
         var document = (await scenario.Http.GetFromJsonAsync<JsonObject>("/openapi/v1.json"))!;
-        Assert.Contains("startingPrice", document["components"]!["schemas"]!["ArtistInput"]!["required"]!.AsArray().Select(value => value!.GetValue<string>()));
+        var v2 = (await scenario.Http.GetFromJsonAsync<JsonObject>("/openapi/v2.json"))!;
+        Assert.Contains("startingPrice", v2["components"]!["schemas"]!["ArtistInputV2"]!["required"]!.AsArray().Select(value => value!.GetValue<string>()));
         var paths = document["paths"]!;
         Assert.NotNull(paths["/api/v1/artists"]!["get"]!["responses"]!["200"]);
         Assert.Null(paths["/api/v1/artists"]!["get"]!["security"]);
-        Assert.NotNull(paths["/api/v1/artists/me"]!["put"]!["security"]);
-        foreach (var code in new[] { "400", "401", "403", "409", "500", "503" }) Assert.NotNull(paths["/api/v1/artists/me"]!["put"]!["responses"]![code]);
+        var v2Paths = v2["paths"]!;
+        Assert.NotNull(v2Paths["/api/v2/artists/me"]!["put"]!["security"]);
+        foreach (var code in new[] { "400", "401", "403", "409", "500", "503" }) Assert.NotNull(v2Paths["/api/v2/artists/me"]!["put"]!["responses"]![code]);
         Assert.NotNull(paths["/api/v1/artists/search"]!["get"]!["responses"]!["500"]!["content"]!["application/problem+json"]);
     }
 }

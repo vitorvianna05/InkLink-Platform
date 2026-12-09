@@ -9,7 +9,7 @@ import { server } from '@/test/server';
 
 function backend(current: () => Engagement, lifecycle: () => LifecycleStatus = () => ({ requiresReservation: false, state: current().state, operations: [] })) {
   server.use(
-    http.get('/api/v2/engagements/e1', () => HttpResponse.json(current())),
+    http.get('/api/v3/engagements/e1', () => HttpResponse.json(current())),
     http.get('/api/v2/engagements/e1/proposals', () => HttpResponse.json(page(current().currentProposal ? [current().currentProposal] : []))),
     http.get('/api/v2/engagements/e1/lifecycle', () => HttpResponse.json(lifecycle())),
     http.get('/api/v1/conversations', () => HttpResponse.json(page([conversation()]))),

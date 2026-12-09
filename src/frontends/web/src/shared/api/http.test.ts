@@ -23,12 +23,12 @@ describe('cliente HTTP', () => {
   it('não envia token antiforgery em leituras', async () => {
     let headers: Headers | null = null;
     server.use(
-      http.get('/api/v1/artists', ({ request: req }) => {
+      http.get('/api/v2/artists', ({ request: req }) => {
         headers = req.headers;
         return HttpResponse.json({ items: [] });
       }),
     );
-    await request('/api/v1/artists', { query: { limit: 6, cursor: null } });
+    await request('/api/v2/artists', { query: { limit: 6, cursor: null } });
     expect(headers!.get('X-CSRF-TOKEN')).toBeNull();
   });
 
@@ -60,15 +60,15 @@ describe('cliente HTTP', () => {
   it('avisa a sessão quando qualquer chamada recebe 401', async () => {
     const listener = vi.fn();
     const off = onSessionExpired(listener);
-    server.use(http.get('/api/v1/favorites', () => problem(401, 'session.required')));
-    await expect(request('/api/v1/favorites')).rejects.toMatchObject({ status: 401 });
+    server.use(http.get('/api/v2/favorites', () => problem(401, 'session.required')));
+    await expect(request('/api/v2/favorites')).rejects.toMatchObject({ status: 401 });
     expect(listener).toHaveBeenCalledOnce();
     off();
   });
 
   it('trata falha de rede como erro transitório', async () => {
-    server.use(http.get('/api/v1/artists', () => HttpResponse.error()));
-    const error = (await request('/api/v1/artists').catch((e: unknown) => e)) as ApiError;
+    server.use(http.get('/api/v2/artists', () => HttpResponse.error()));
+    const error = (await request('/api/v2/artists').catch((e: unknown) => e)) as ApiError;
     expect(error.status).toBe(0);
     expect(error.isTransient).toBe(true);
   });
@@ -95,8 +95,8 @@ describe('cliente HTTP', () => {
   });
 
   it('aceita o sinal de cancelamento usado pelas consultas', async () => {
-    server.use(http.get('/api/v1/artists', () => HttpResponse.json({ items: [] })));
-    await expect(request('/api/v1/artists', { signal: new AbortController().signal })).resolves.toMatchObject({ status: 200 });
+    server.use(http.get('/api/v2/artists', () => HttpResponse.json({ items: [] })));
+    await expect(request('/api/v2/artists', { signal: new AbortController().signal })).resolves.toMatchObject({ status: 200 });
   });
 
 });

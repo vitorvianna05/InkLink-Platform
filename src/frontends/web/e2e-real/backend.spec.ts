@@ -46,7 +46,7 @@ test('cliente autentica por OIDC, persiste favorito e mensagem e consulta histó
   await page.getByLabel('Sua ideia', { exact: true }).fill('Pedido sintético da integração web');
   await page.getByLabel('Região do corpo', { exact: true }).fill('Braço');
   await page.getByLabel('Tamanho aproximado (cm)', { exact: true }).fill('10');
-  const created = page.waitForResponse((r) => r.url().endsWith('/api/v2/engagements') && r.request().method() === 'POST');
+  const created = page.waitForResponse((r) => r.url().endsWith('/api/v3/engagements') && r.request().method() === 'POST');
   await page.getByRole('button', { name: /Enviar minha ideia/ }).click();
   const result = await created;
   expect(result.status()).toBe(201);

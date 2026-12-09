@@ -18,7 +18,7 @@ public sealed class CatalogSearchMaintenance(CatalogDbContext database)
             if (last.HasValue) query = query.Where(artist => artist.Id.CompareTo(last.Value) > 0);
             var batch = await query.OrderBy(artist => artist.Id).Take(200).ToListAsync(cancellationToken);
             if (batch.Count == 0) break;
-            foreach (var artist in batch) SearchProjection.Update(database, artist);
+            foreach (var artist in batch) await SearchProjection.UpdateAsync(database, artist, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
             count += batch.Count;
             last = batch[^1].Id;

@@ -22,6 +22,13 @@ internal static class EngagementContextEndpointExtensions
         })
             .RequireAuthorization(Policy).WithTags("Internal engagement context").Produces<EngagementContext>()
             .ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).WithCatalogErrors();
+        endpoints.MapGet("/api/v2/internal/artists/{artistId:guid}/engagement-context", async (Guid artistId, Guid? flashId, HttpContext http, IEngagementContextReader reader, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var context = await reader.ReadAsync(artistId, flashId, ct);
+            return new EngagementContextV2(context.ArtistId, context.ArtistAccountId, context.Name, context.Studios ?? [], context.City, context.StartingPrice, context.Flash);
+        }).RequireAuthorization(Policy).WithTags("Internal engagement context v2").Produces<EngagementContextV2>()
+            .ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).WithCatalogErrors();
         return endpoints;
     }
 }

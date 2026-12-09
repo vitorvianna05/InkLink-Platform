@@ -17,10 +17,10 @@ function portfolio() {
   signedIn(artist, true);
   window.localStorage.setItem(`inklink.catalog-artist.${artist.id}`, 'a1');
   server.use(
-    http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
-    http.get('/api/v1/artists/a1', () => HttpResponse.json(profile)),
-    http.get('/api/v1/artists/a1/tattoos', () => HttpResponse.json(page([legacy]))),
-    http.get('/api/v1/artists/a1/flashes', () => HttpResponse.json(page([uploaded]))),
+    http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
+    http.get('/api/v2/artists/a1', () => HttpResponse.json(profile)),
+    http.get('/api/v2/artists/a1/tattoos', () => HttpResponse.json(page([legacy]))),
+    http.get('/api/v2/artists/a1/flashes', () => HttpResponse.json(page([uploaded]))),
   );
 }
 

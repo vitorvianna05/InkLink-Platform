@@ -50,8 +50,9 @@ const messages = [
 
 const page = (items: unknown[]) => ({ items, nextCursor: null, hasMore: false, total: items.length, resumeCursor: 'r' });
 
-export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client' | 'artist' | 'pending' = 'client') {
-  const profile = role === 'artist' ? artist : client;
+export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client' | 'artist' | 'pending' | 'admin' = 'client') {
+  // Admin é função interna cumulativa (decisão 0021): aqui, um artista que também administra estúdios.
+  const profile = role === 'admin' ? { ...artist, roles: ['Client', 'Artist', 'Admin'] } : role === 'artist' ? { ...artist, roles: ['Client', 'Artist'] } : { ...client, roles: ['Client'] };
   // Interlocutor conforme a perspectiva, como na Messaging: o artista vê o cliente (com a foto assinada).
   const counterpart = role === 'artist' ? { id: client.id, displayName: client.displayName, photoUrl: client.photoUrl, photoThumbnailUrl: client.photoThumbnailUrl } : conversation.counterpart;
   const seen = { ...conversation, counterpart };
@@ -68,22 +69,28 @@ export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client'
         ? json({ state: 'Pending', email: 'nova.pessoa@example.test', emailConfirmed: true, phoneNumber: null, phoneConfirmed: false, termsVersion: '2026-11-provisorio', termsAccepted: false, artistRequest: 'None', emailResendAt: null, phoneResendAt: null })
         : json({ state: 'Active', email: 'conta@example.test', emailConfirmed: true, phoneNumber: '+5511987654321', phoneConfirmed: true, termsVersion: '2026-11-provisorio', termsAccepted: true, artistRequest: role === 'artist' ? 'Approved' : 'None', emailResendAt: null, phoneResendAt: null });
     }
-    if (path === '/api/v1/scheduling/artist-context') return role === 'artist' ? json({ artistId: artist.id, timeZoneId: 'America/Sao_Paulo', observedAt: new Date().toISOString() }) : json({ status: 403, code: 'authorization.denied' }, 403);
-    if (path === '/api/v1/artists' || path === '/api/v1/artists/search') return json(page(artists));
-    if (path === '/api/v1/artists/suggestions') {
+    if (path === '/api/v1/scheduling/artist-context') return role === 'artist' || role === 'admin' ? json({ artistId: artist.id, timeZoneId: 'America/Sao_Paulo', observedAt: new Date().toISOString() }) : json({ status: 403, code: 'authorization.denied' }, 403);
+    if (path === '/api/v2/artists' || path === '/api/v2/artists/search') return json(page(artists));
+    if (path === '/api/v2/artists/suggestions') {
       const term = (url.searchParams.get('term') ?? '').toLowerCase();
       return json(term.startsWith('sa') ? [{ category: 'city', value: 'São Paulo', relevance: 0.9 }, { category: 'style', value: 'Sakura', relevance: 0.4 }] : []);
     }
-    const artistMatch = path.match(/^\/api\/v1\/artists\/(a\d)(\/(tattoos|flashes))?$/);
+    if (path === '/api/v2/artists/me' && route.request().method() === 'PUT') return json(artist);
+    const artistMatch = path.match(/^\/api\/v2\/artists\/(a\d)(\/(tattoos|flashes))?$/);
     if (artistMatch) {
       if (!artistMatch[3]) return json(artists.find((a) => a.id === artistMatch[1]));
       const kind = artistMatch[3];
       // Variantes enviadas (decisão 0018) e uma obra legada por URL externa, que o Estúdio pede para trocar.
       return json(page([1, 2, 3].map((n) => ({ id: `${kind}${n}`, title: `${kind === 'flashes' ? 'Flash' : 'Trabalho'} ${n}`, imageUrl: image(`${kind} ${n}`), thumbnailUrl: image(`${kind} ${n}`), externalImage: n === 3, alternativeText: `Ilustração ${n}`, style: 'Blackwork', referencePrice: kind === 'flashes' ? 400 + n * 50 : null }))));
     }
-    if (path === '/api/v1/favorites') return json(page([artists[1]]));
-    if (path === '/api/v2/engagements') return json(page([engagement]));
-    if (path === '/api/v2/engagements/e1') return json(engagement);
+    if (path === '/api/v2/admin/studios') {
+      if (role !== 'admin') return json({ status: 403, code: 'catalog.admin_required' }, 403);
+      if (route.request().method() === 'POST') return json({ id: 's3', name: 'Novo estúdio', artistIds: [] }, 201);
+      return json([{ id: 's1', name: 'Moura Tattoo Studio', artistIds: ['a1'] }, { id: 's2', name: 'Ateliê Linha Fina com um nome público bem mais longo que o habitual', artistIds: ['a2', 'a3'] }]);
+    }
+    if (path === '/api/v2/favorites') return json(page([artists[1]]));
+    if (path === '/api/v3/engagements') return json(page([engagement]));
+    if (path === '/api/v3/engagements/e1') return json(engagement);
     if (path === '/api/v2/engagements/e1/proposals') return json(page([proposal]));
     if (path === '/api/v2/engagements/e1/lifecycle') return json({ requiresReservation: false, state: 'Negotiating', operations: [] });
     if (path === '/api/v1/conversations') return json(page([seen]));

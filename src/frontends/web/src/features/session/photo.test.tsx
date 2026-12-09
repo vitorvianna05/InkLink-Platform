@@ -11,7 +11,7 @@ const photo = 'https://localhost:5173/media/inklink-identity-private/profiles/c/
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:photo');
   URL.revokeObjectURL = vi.fn();
-  server.use(http.get('/api/v1/artists', () => HttpResponse.json(page([]))), http.get('/api/v1/favorites', () => HttpResponse.json(page([]))));
+  server.use(http.get('/api/v2/artists', () => HttpResponse.json(page([]))), http.get('/api/v2/favorites', () => HttpResponse.json(page([]))));
 });
 afterEach(() => vi.restoreAllMocks());
 

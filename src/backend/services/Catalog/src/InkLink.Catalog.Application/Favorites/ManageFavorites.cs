@@ -10,7 +10,7 @@ public interface IFavoriteStore
     Task<QuerySlice<ArtistCard>> ListAsync(Guid clientId, int limit, PagePosition? after, CancellationToken cancellationToken);
 }
 
-public sealed class ManageFavorites(ICurrentCatalogAccount current, IFavoriteStore store)
+public sealed class ManageFavorites(ICurrentCatalogAccount current, IFavoriteStore store, ReadCatalog catalog)
 {
     public async Task AddAsync(Guid artistId, CancellationToken cancellationToken)
     {
@@ -28,5 +28,17 @@ public sealed class ManageFavorites(ICurrentCatalogAccount current, IFavoriteSto
         var after = CatalogCursor.Decode(cursor, "favorites", fingerprint);
         var result = await store.ListAsync(account.Id, limit, after, cancellationToken);
         return new(result.Items, result.Next is null ? null : CatalogCursor.Encode("favorites", fingerprint, result.Next), result.Next is not null, result.Total);
+    }
+
+    public async Task<Page<ArtistCardV2>> ListV2Async(int limit, string? cursor, CancellationToken cancellationToken)
+    {
+        var legacy = await ListAsync(limit, cursor, cancellationToken);
+        var items = new List<ArtistCardV2>(legacy.Items.Count);
+        foreach (var card in legacy.Items)
+        {
+            var profile = await catalog.ArtistV2Async(card.Id, cancellationToken);
+            items.Add(new(profile.Id, profile.Name, profile.Studios, profile.City, profile.Styles, profile.StartingPrice, profile.PhotoUrl, profile.PhotoThumbnailUrl));
+        }
+        return new(items, legacy.NextCursor, legacy.HasMore, legacy.Total);
     }
 }

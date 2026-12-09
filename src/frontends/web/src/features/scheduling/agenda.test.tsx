@@ -15,7 +15,7 @@ function backend() {
     http.get('/api/v1/scheduling/engagements/e1/availability/:date', ({ params }) =>
       HttpResponse.json({ artistId: artist.id, date: params.date, timeZoneId: 'America/Sao_Paulo', windows: [{ start: '10:00:00', end: '19:00:00' }], busy: [], guaranteesReservation: false }),
     ),
-    http.get('/api/v2/engagements', () => HttpResponse.json(page([engagement({ state: 'Agreed' })]))),
+    http.get('/api/v3/engagements', () => HttpResponse.json(page([engagement({ state: 'Agreed' })]))),
     http.get('/api/v1/conversations', () => HttpResponse.json(page([conversation()]))),
   );
 }

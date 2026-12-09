@@ -72,7 +72,7 @@ public sealed class SecurityFixture : IAsyncLifetime
         wrongAudience["protocolMappers"]![0]!["config"]!["included.custom.audience"] = "other-api";
         clients.Add(wrongAudience);
         // "pending" e "pending2" representam contas criadas pela página de cadastro (email_verified falso, decisão 0020).
-        realm["users"] = new JsonArray("alice", "bob", "unprovisioned", "carol", "pending", "pending2").Select(name => (JsonNode?)new JsonObject
+        realm["users"] = new JsonArray("alice", "bob", "unprovisioned", "carol", "pending", "pending2", "dana").Select(name => (JsonNode?)new JsonObject
         {
             ["username"] = name!.GetValue<string>(),
             ["enabled"] = true,

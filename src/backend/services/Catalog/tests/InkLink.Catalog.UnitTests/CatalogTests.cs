@@ -2,6 +2,7 @@ using InkLink.Catalog.Application;
 using InkLink.Catalog.Application.Accounts;
 using InkLink.Catalog.Application.Publishing;
 using InkLink.Catalog.Application.Queries;
+using InkLink.Catalog.Application.Studios;
 using InkLink.Catalog.Domain;
 
 namespace InkLink.Catalog.UnitTests;
@@ -15,6 +16,17 @@ public sealed class CatalogTests
     [InlineData("  ", "")]
     [InlineData(null, "")]
     public void Text_is_normalized(string? input, string expected) => Assert.Equal(expected, SearchText.Normalize(input));
+
+    [Fact]
+    public void Studios_allow_duplicate_public_names_but_have_distinct_uuid_v7_identity()
+    {
+        var first = Studio.Create("  Estúdio Central  ");
+        var second = Studio.Create("Estúdio Central");
+        Assert.Equal("Estúdio Central", first.Name);
+        Assert.Equal(7, first.Id.Version);
+        Assert.NotEqual(first.Id, second.Id);
+        _ = new ArtistStudio(Guid.CreateVersion7(), first.Id);
+    }
 
     [Fact]
     public void Invalid_profile_does_not_partially_modify_the_domain()
@@ -75,6 +87,19 @@ public sealed class CatalogTests
         Assert.False(store.Read);
     }
 
+    [Fact]
+    public async Task Studio_management_requires_identity_admin_even_for_artist_accounts()
+    {
+        var store = new StudioStore();
+        var artistOnly = new ManageStudios(new Current(new CatalogAccount(Guid.CreateVersion7(), true)), store);
+        var failure = await Assert.ThrowsAsync<CatalogFailure>(() => artistOnly.ListAsync(default));
+        Assert.Equal(CatalogError.Forbidden, failure.Error);
+        Assert.False(store.Read);
+        var admin = new ManageStudios(new Current(new CatalogAccount(Guid.CreateVersion7(), false, true)), store);
+        Assert.Empty(await admin.ListAsync(default));
+        Assert.True(store.Read);
+    }
+
     private sealed record Current(CatalogAccount? Account) : ICurrentCatalogAccount;
     private sealed class RecordingStore : IArtistStore
     {
@@ -84,5 +109,16 @@ public sealed class CatalogTests
         public Task<Artwork?> FindArtworkAsync(Guid artistId, Guid artworkId, ArtworkKind kind, CancellationToken ct) => Task.FromResult<Artwork?>(null);
         public Task SaveArtworkAsync(Artwork artwork, bool created, ImageChange images, CancellationToken ct) => Task.CompletedTask;
         public Task DeleteArtworkAsync(Artwork artwork, IReadOnlyList<string> obsoleteObjects, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class StudioStore : InkLink.Catalog.Application.Studios.IStudioAdministrationStore
+    {
+        public bool Read { get; private set; }
+        public Task<IReadOnlyList<InkLink.Catalog.Application.Studios.StudioDetails>> ListAsync(CancellationToken ct)
+        { Read = true; return Task.FromResult<IReadOnlyList<InkLink.Catalog.Application.Studios.StudioDetails>>([]); }
+        public Task<InkLink.Catalog.Application.Studios.StudioDetails> CreateAsync(Studio studio, CancellationToken ct) => throw new NotImplementedException();
+        public Task<InkLink.Catalog.Application.Studios.StudioDetails?> RenameAsync(Guid id, string name, CancellationToken ct) => throw new NotImplementedException();
+        public Task<bool> AssociateAsync(Guid studioId, Guid artistId, CancellationToken ct) => throw new NotImplementedException();
+        public Task<bool> DisassociateAsync(Guid studioId, Guid artistId, CancellationToken ct) => throw new NotImplementedException();
     }
 }

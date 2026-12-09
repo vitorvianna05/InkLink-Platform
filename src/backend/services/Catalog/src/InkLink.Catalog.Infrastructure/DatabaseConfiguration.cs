@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Queries.IEngagementContextReader, EfEngagementContextReader>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<Application.Publishing.IArtistStore, EfArtistStore>();
+        services.AddScoped<Application.Studios.IStudioAdministrationStore, EfStudioAdministrationStore>();
         services.AddScoped<Application.Favorites.IFavoriteStore, EfFavoriteStore>();
         services.AddHealthChecks().AddCheck<CatalogReadinessCheck>("catalog-database", tags: ["ready"]);
         return services;

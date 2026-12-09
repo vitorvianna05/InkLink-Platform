@@ -29,7 +29,7 @@ public sealed class LiveIdentityFlowTests
             await broker.InitializeAsync();
             using var publisher = fixture.Base.NewHost().WithWebHostBuilder(builder => builder.UseSetting("Broker:Uri", broker.PublisherUri).UseSetting("Broker:EnableWorkers", "true"));
             using var catalog = fixture.Base.Catalog.CreateClient(); catalog.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("bob"));
-            var published = await catalog.PutAsJsonAsync("/api/v1/artists/me", new { name = "Bob Público", studio = "Estúdio", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 300 });
+            var published = await catalog.PutAsJsonAsync("/api/v2/artists/me", new { name = "Bob Público", city = "São Paulo", biography = "Bio", styles = new[] { "Blackwork" }, startingPrice = 300 });
             Assert.True(published.IsSuccessStatusCode);
             var artist = (await published.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
             using var aliceEngagements = publisher.CreateClient(); aliceEngagements.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("alice"));

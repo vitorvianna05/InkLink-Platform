@@ -8,6 +8,9 @@ public sealed class ReadCatalog(ICatalogQueries queries)
     public async Task<ArtistProfile> ArtistAsync(Guid id, CancellationToken cancellationToken) =>
         await queries.FindArtistAsync(id, cancellationToken) ?? throw new CatalogFailure(CatalogError.NotFound, "catalog.artist_not_found");
 
+    public async Task<ArtistProfileV2> ArtistV2Async(Guid id, CancellationToken cancellationToken) =>
+        await queries.FindArtistV2Async(id, cancellationToken) ?? throw new CatalogFailure(CatalogError.NotFound, "catalog.artist_not_found");
+
     public async Task<Page<ArtistCard>> SearchAsync(ArtistSearch request, CancellationToken cancellationToken)
     {
         ValidateLimit(request.Limit);
@@ -19,6 +22,20 @@ public sealed class ReadCatalog(ICatalogQueries queries)
         var fingerprint = CatalogCursor.Fingerprint(criteria.Term, criteria.Style, criteria.City, criteria.MaxPrice?.ToString(CultureInfo.InvariantCulture) ?? "");
         var after = CatalogCursor.Decode(request.Cursor, "artists", fingerprint);
         var result = await queries.SearchAsync(criteria, after, cancellationToken);
+        return new(result.Items, result.Next is null ? null : CatalogCursor.Encode("artists", fingerprint, result.Next), result.Next is not null, result.Total);
+    }
+
+    public async Task<Page<ArtistCardV2>> SearchV2Async(ArtistSearch request, CancellationToken cancellationToken)
+    {
+        ValidateLimit(request.Limit);
+        ValidateText(request.Term, 100, "term");
+        ValidateText(request.Style, 80, "style");
+        ValidateText(request.City, 100, "city");
+        if (request.MaxPrice is < 0 or > 9999999.99m) throw CatalogFailure.Invalid("maxPrice", "Price must be between zero and 9999999.99.");
+        var criteria = new SearchCriteria(SearchText.Normalize(request.Term), SearchText.Normalize(request.Style), SearchText.Normalize(request.City), request.MaxPrice, request.Limit);
+        var fingerprint = CatalogCursor.Fingerprint(criteria.Term, criteria.Style, criteria.City, criteria.MaxPrice?.ToString(CultureInfo.InvariantCulture) ?? "");
+        var after = CatalogCursor.Decode(request.Cursor, "artists", fingerprint);
+        var result = await queries.SearchV2Async(criteria, after, cancellationToken);
         return new(result.Items, result.Next is null ? null : CatalogCursor.Encode("artists", fingerprint, result.Next), result.Next is not null, result.Total);
     }
 

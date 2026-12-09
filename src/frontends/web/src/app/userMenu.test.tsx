@@ -7,8 +7,8 @@ import { server } from '@/test/server';
 
 const catalogEmpty = () =>
   server.use(
-    http.get('/api/v1/artists', () => HttpResponse.json(page([]))),
-    http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
+    http.get('/api/v2/artists', () => HttpResponse.json(page([]))),
+    http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
   );
 
 describe('menu da conta (T10.12)', () => {
@@ -52,7 +52,7 @@ describe('menu da conta (T10.12)', () => {
     let csrf: string | null = null;
     server.use(
       http.get('/api/v1/finance/dashboard', () => problem(503, 'finance.source_unavailable')),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
       http.post('/bff/logout', ({ request }) => {
         csrf = request.headers.get('X-CSRF-TOKEN');

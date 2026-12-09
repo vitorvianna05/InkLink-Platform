@@ -21,7 +21,7 @@ public sealed class IdentityDirectory(HttpClient http) : IIdentityDirectory
             var account = await response.Content.ReadFromJsonAsync<IdentityProfile>(cancellationToken);
             if (account is null || account.Id == Guid.Empty || account.Roles is null || !account.Roles.Contains("Client", StringComparer.Ordinal))
                 throw new CatalogFailure(CatalogError.Unavailable, "catalog.identity_unavailable");
-            return new(account.Id, account.Roles.Contains("Artist", StringComparer.Ordinal));
+            return new(account.Id, account.Roles.Contains("Artist", StringComparer.Ordinal), account.Roles.Contains("Admin", StringComparer.Ordinal));
         }
         catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {

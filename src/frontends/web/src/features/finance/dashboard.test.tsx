@@ -29,7 +29,7 @@ describe('painel do artista', () => {
     signedIn(artist, true);
     server.use(
       http.get('/api/v1/finance/dashboard', () => HttpResponse.json(dashboard)),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([engagement()]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([engagement()]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([conversation({ counterpart: { id: client.id, displayName: 'Júlia Vieira' } })]))),
     );
     renderApp('/estudio');
@@ -45,7 +45,7 @@ describe('painel do artista', () => {
     signedIn(artist, true);
     server.use(
       http.get('/api/v1/finance/dashboard', () => problem(503, 'finance.source_unavailable')),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     renderApp('/estudio');
@@ -58,7 +58,7 @@ describe('painel do artista', () => {
     const zero = { ...dashboard, financial: { received: 0, costs: 0, estimatedProfit: 0, estimatedMargin: 0 }, completedSessions: 0, clientsServed: 0, averageSessionValue: 0, scheduledReservations: 0, scheduledValue: 0 };
     server.use(
       http.get('/api/v1/finance/dashboard', () => HttpResponse.json(zero)),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     renderApp('/estudio');

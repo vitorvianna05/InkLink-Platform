@@ -71,9 +71,9 @@ describe('cadastro e confirmação de contato (T10.24)', () => {
         if (body.code !== '12345678') return problem(400, 'registration.code_invalid');
         return update(body.channel === 'email' ? { emailConfirmed: true } : { phoneConfirmed: true });
       }),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/scheduling/calendar', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     renderApp('/cadastro/confirmar?destino=%2Fmeu-espaco');
@@ -155,9 +155,9 @@ describe('cadastro e confirmação de contato (T10.24)', () => {
         requested = true;
         return HttpResponse.json(pendingRegistration({ state: 'Active', artistRequest: 'Pending' }));
       }),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/scheduling/calendar', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     renderApp('/meu-espaco');

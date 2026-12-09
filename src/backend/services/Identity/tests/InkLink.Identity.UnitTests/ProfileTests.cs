@@ -37,9 +37,20 @@ public sealed class ProfileTests
         var reader = new Reader { Profile = profile };
         using var cancellation = new CancellationTokenSource();
         var result = await new GetMyProfile(new Current(profile.Id), reader, new NoPhotos()).ExecuteAsync(cancellation.Token);
-        Assert.Equal(new ProfileResponse(profile.Id, "Júlia"), result.Profile);
+        Assert.Equal(new ProfileResponse(profile.Id, "Júlia", []), result.Profile! with { Roles = [] });
+        Assert.Equal(["Client"], result.Profile.Roles);
         Assert.Equal(profile.Id, reader.RequestedId);
         Assert.Equal(cancellation.Token, reader.Token);
+    }
+
+    [Fact]
+    public async Task Admin_is_an_additional_internal_role_and_does_not_replace_client_or_artist()
+    {
+        var profile = Profile.Create("Admin artista");
+        profile.ActivateArtist();
+        profile.ActivateAdmin();
+        var result = await new GetMyProfile(new Current(profile.Id), new Reader { Profile = profile }, new NoPhotos()).ExecuteAsync();
+        Assert.Equal(["Client", "Artist", "Admin"], result.Profile!.Roles);
     }
 
     [Fact]

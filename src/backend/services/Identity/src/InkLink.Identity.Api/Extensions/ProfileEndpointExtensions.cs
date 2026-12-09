@@ -15,7 +15,7 @@ internal static class ProfileEndpointExtensions
             // então nenhuma API privada aceita a conta antes da confirmação (decisão 0020).
             return result.Status switch
             {
-                ProfileStatus.Found => Results.Ok(new MyProfileResponse(result.Profile!.Id, result.Profile.DisplayName, caller.IsArtist ? ["Client", "Artist"] : ["Client"], result.Profile.PhotoUrl, result.Profile.PhotoThumbnailUrl)),
+                ProfileStatus.Found => Results.Ok(new MyProfileResponse(result.Profile!.Id, result.Profile.DisplayName, result.Profile.Roles, result.Profile.PhotoUrl, result.Profile.PhotoThumbnailUrl)),
                 ProfileStatus.PendingRegistration => ConfirmedAccountFilter.ConfirmationRequired(),
                 ProfileStatus.Unauthenticated => Results.Problem(statusCode: 401),
                 _ => Results.Problem(statusCode: 404),
@@ -76,7 +76,10 @@ internal static class ProfileEndpointExtensions
             var profile = await profiles.FindByIdAsync(id, cancellationToken);
             if (profile is null) return Results.NotFound();
             var photo = include == "photo" ? await photos.ResolveAsync(profile.PhotoKey, profile.PhotoPublic, cancellationToken) : null;
-            return Results.Ok(new ProfileResponse(profile.Id, profile.DisplayName, photo?.Url, photo?.ThumbnailUrl));
+            var roles = new List<string> { "Client" };
+            if (profile.IsArtist) roles.Add("Artist");
+            if (profile.IsAdmin) roles.Add("Admin");
+            return Results.Ok(new ProfileResponse(profile.Id, profile.DisplayName, roles.ToArray(), photo?.Url, photo?.ThumbnailUrl));
         }).RequireAuthorization(AccessTokens.TechnicalPolicy).Produces<ProfileResponse>().ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(StatusCodes.Status500InternalServerError);
         return app;
     }

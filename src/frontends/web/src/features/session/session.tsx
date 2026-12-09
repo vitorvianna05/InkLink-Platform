@@ -10,6 +10,8 @@ export interface Session {
   profile: Profile;
   /** Função Artist confirmada pelo backend (não há troca de personagens). */
   isArtist: boolean;
+  /** Role Admin interno concedido pela operação Identity. */
+  isAdmin: boolean;
   artistTimeZone: string | null;
   /** Conta do cadastro ainda sem confirmação de e-mail, celular e termos (decisão 0020). */
   pending: boolean;
@@ -54,7 +56,7 @@ async function loadSession(): Promise<Session | null> {
   } catch (error) {
     // Conta criada pelo cadastro e ainda não confirmada: as áreas privadas levam à confirmação (decisão 0020).
     if (error instanceof ApiError && error.status === 403 && error.code === 'account.confirmation_required') {
-      return { name: bff.name, profile: { id: '', displayName: bff.name ?? 'Nova conta' }, isArtist: false, artistTimeZone: null, pending: true };
+      return { name: bff.name, profile: { id: '', displayName: bff.name ?? 'Nova conta', roles: [] }, isArtist: false, isAdmin: false, artistTimeZone: null, pending: true };
     }
     throw error;
   }
@@ -67,7 +69,7 @@ async function loadSession(): Promise<Session | null> {
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 403) throw error;
   }
-  return { name: bff.name, profile, isArtist, artistTimeZone, pending: false };
+  return { name: bff.name, profile, isArtist, isAdmin: profile.roles?.includes('Admin') ?? false, artistTimeZone, pending: false };
 }
 
 const POLL_MS = 1500;

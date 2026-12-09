@@ -57,6 +57,24 @@ public sealed class EngagementFixture : IAsyncLifetime
         await command.ExecuteNonQueryAsync();
         return id;
     }
+
+    /// <summary>Vínculos de estúdio gravados no Catálogo como o painel Admin faria (decisão 0021).</summary>
+    public async Task<Guid> SeedStudioAsync(Guid artistId, string name)
+    {
+        var id = Guid.CreateVersion7();
+        await ExecuteCatalogAsync("INSERT INTO catalog.studios (\"Id\", \"Name\") VALUES (@id, @name); INSERT INTO catalog.artist_studios (\"StudioId\", \"ArtistId\") VALUES (@id, @artist)",
+            ("id", id), ("name", name), ("artist", artistId));
+        return id;
+    }
+
+    public async Task ExecuteCatalogAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(catalogConnection);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+        await command.ExecuteNonQueryAsync();
+    }
     private readonly string localServiceSecret = Guid.NewGuid().ToString("N");
     public string ServiceSecret => RealProvider?.EngagementsSecret ?? localServiceSecret;
     public SecurityFixture? RealProvider { get; private set; }

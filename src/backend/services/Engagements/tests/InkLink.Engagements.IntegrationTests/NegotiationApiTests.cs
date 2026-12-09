@@ -21,7 +21,7 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
     private async Task<Guid> ArtistAsync(string user = "bob")
     {
         using var http = fixture.Catalog.CreateClient(); http.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Token(user));
-        var response = await http.PutAsJsonAsync("/api/v1/artists/me", new { name = "Artista " + user, studio = "Estúdio", city = "São Paulo", biography = "Portfólio", styles = new[] { "Blackwork" }, startingPrice = 300 });
+        var response = await http.PutAsJsonAsync("/api/v2/artists/me", new { name = "Artista " + user, city = "São Paulo", biography = "Portfólio", styles = new[] { "Blackwork" }, startingPrice = 300 });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
     }
@@ -39,6 +39,13 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(input) };
         request.Headers.Add("Idempotency-Key", key.ToString());
         return http.SendAsync(request);
+    }
+
+    // Records com listas comparam a lista por referência; Studios é comparada elemento a elemento.
+    private static void AssertSameSnapshot(CatalogSnapshot expected, CatalogSnapshot actual)
+    {
+        Assert.Equal(expected with { Studios = null }, actual with { Studios = null });
+        Assert.Equal(expected.Studios ?? [], actual.Studios ?? []);
     }
 
     private static async Task<ProposalView> ProposeAsync(HttpClient http, Guid engagement, Guid? key = null, decimal amount = 500)
@@ -61,7 +68,7 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         using var host = fixture.NewHost(); using var fresh = host.CreateClient(); fresh.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Token("bob"));
         var result = await fresh.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}");
         Assert.Equal("Agreed", result!.State); Assert.Equal("Accepted", result.CurrentProposal!.State);
-        Assert.Equal("BRL", result.CurrentProposal.Currency); Assert.Equal(e.Catalog, result.Catalog);
+        Assert.Equal("BRL", result.CurrentProposal.Currency); AssertSameSnapshot(e.Catalog, result.Catalog);
         var location = await artist.GetAsync($"/api/v2/engagements/{e.Id}/proposals/{p.Id}"); Assert.Equal(HttpStatusCode.OK, location.StatusCode);
         await using var database = fixture.CreateOwnerContext();
         Assert.Equal(1, await database.Proposals.CountAsync(x => x.EngagementId == e.Id));
@@ -137,11 +144,65 @@ public sealed class NegotiationApiTests(EngagementFixture fixture)
         using var client = Client(); var key = Guid.NewGuid(); var e = await RequestAsync(client, artistId, flash, key);
         Assert.Equal("Flor", e.Catalog.Flash!.Title);
         Assert.Equal(HttpStatusCode.NoContent, (await catalog.DeleteAsync($"/api/v1/artists/me/flashes/{flash}")).StatusCode);
-        await catalog.PutAsJsonAsync("/api/v1/artists/me", new { name = "Nome novo", studio = "Outro estúdio", city = "Rio", biography = "Nova", styles = new[] { "Fine line" }, startingPrice = 900 });
-        var persisted = await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"); Assert.Equal(e.Catalog, persisted!.Catalog);
+        await catalog.PutAsJsonAsync("/api/v2/artists/me", new { name = "Nome novo", city = "Rio", biography = "Nova", styles = new[] { "Fine line" }, startingPrice = 900 });
+        var persisted = await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"); AssertSameSnapshot(e.Catalog, persisted!.Catalog);
         var repeated = await PostAsync(client, "/api/v2/engagements", new RequestInput(artistId, "Ideia autoral", "Braço", 12, flash), key);
         Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "/api/v2/engagements", new RequestInput(artistId, "Ideia", "Braço", 12, flash), Guid.NewGuid())).StatusCode);
+    }
+
+    [Fact]
+    public async Task V3_snapshot_keeps_all_studios_at_creation_and_v2_stays_compatible()
+    {
+        var artistId = await ArtistAsync("alice");
+        var central = await fixture.SeedStudioAsync(artistId, "Estúdio Central");
+        var south = await fixture.SeedStudioAsync(artistId, "Zona Sul Tattoo");
+        using var client = Client("bob"); var key = Guid.NewGuid();
+        var created = await PostAsync(client, "/api/v3/engagements", new RequestInput(artistId, "Ideia autoral", "Braço", 12), key);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var e = (await created.Content.ReadFromJsonAsync<EngagementViewV3>())!;
+        Assert.Equal($"/api/v3/engagements/{e.Id}", created.Headers.Location!.OriginalString);
+        var expected = new[] { new StudioSnapshot(central, "Estúdio Central"), new StudioSnapshot(south, "Zona Sul Tattoo") };
+        Assert.Equal(expected.OrderBy(s => s.Id), e.Catalog.Studios.OrderBy(s => s.Id));
+        Assert.Null(e.Catalog.LegacyStudio);
+
+        // Mudanças posteriores nos vínculos não reescrevem o pedido já criado.
+        await fixture.ExecuteCatalogAsync("UPDATE catalog.studios SET \"Name\" = 'Renomeado' WHERE \"Id\" = @id; DELETE FROM catalog.artist_studios WHERE \"StudioId\" = @other",
+            ("id", central), ("other", south));
+        var persisted = (await client.GetFromJsonAsync<EngagementViewV3>($"/api/v3/engagements/{e.Id}"))!;
+        Assert.Equal(e.Catalog.Studios, persisted.Catalog.Studios);
+        Assert.Contains((await client.GetFromJsonAsync<Page<EngagementViewV3>>("/api/v3/engagements"))!.Items, item => item.Id == e.Id && item.Catalog.Studios.Count == 2);
+        var repeated = await PostAsync(client, "/api/v3/engagements", new RequestInput(artistId, "Ideia autoral", "Braço", 12), key);
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.Equal(e.Catalog.Studios, (await repeated.Content.ReadFromJsonAsync<EngagementViewV3>())!.Catalog.Studios);
+
+        // Consumidores v2 continuam lendo o mesmo pedido com o campo de estúdio único.
+        var v2 = (await client.GetFromJsonAsync<JsonObject>($"/api/v2/engagements/{e.Id}"))!;
+        Assert.Contains(v2["catalog"]!["studio"]!.GetValue<string>(), new[] { "Estúdio Central", "Zona Sul Tattoo" });
+
+        // Novo pedido usa os vínculos atuais.
+        var later = await RequestAsync(client, artistId);
+        Assert.Equal(new[] { new StudioSnapshot(central, "Renomeado") }, later.Catalog.Studios);
+    }
+
+    [Fact]
+    public async Task V3_represents_snapshots_created_before_studios_without_rewriting_them()
+    {
+        using var client = Client(); var e = await RequestAsync(client);
+        await using (var connection = new NpgsqlConnection(fixture.OwnerConnection))
+        {
+            await connection.OpenAsync();
+            await using var legacy = new NpgsqlCommand("UPDATE engagements.engagements SET \"CatalogSnapshotJson\" = (\"CatalogSnapshotJson\" - 'Studios') || jsonb_build_object('Studio', 'Estúdio antigo') WHERE \"Id\" = @id", connection);
+            legacy.Parameters.AddWithValue("id", e.Id);
+            Assert.Equal(1, await legacy.ExecuteNonQueryAsync());
+        }
+        var current = (await client.GetFromJsonAsync<EngagementViewV3>($"/api/v3/engagements/{e.Id}"))!;
+        Assert.Empty(current.Catalog.Studios);
+        Assert.Equal("Estúdio antigo", current.Catalog.LegacyStudio);
+        Assert.Equal("Estúdio antigo", (await client.GetFromJsonAsync<EngagementView>($"/api/v2/engagements/{e.Id}"))!.Catalog.Studio);
+        await using var database = fixture.CreateOwnerContext();
+        var stored = await database.Engagements.AsNoTracking().SingleAsync(engagement => engagement.Id == e.Id);
+        Assert.DoesNotContain("\"Studios\"", stored.CatalogSnapshotJson, StringComparison.Ordinal);
     }
 
     [Fact]

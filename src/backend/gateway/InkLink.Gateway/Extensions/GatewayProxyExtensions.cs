@@ -17,6 +17,7 @@ internal static class GatewayProxyExtensions
         {
             routes.Add(new RouteConfig { RouteId = "engagements", ClusterId = "engagements", Match = new RouteMatch { Path = "/api/v1/engagements/{**remainder}" }, AuthorizationPolicy = "default" });
             routes.Add(new RouteConfig { RouteId = "engagements-v2", ClusterId = "engagements", Match = new RouteMatch { Path = "/api/v2/engagements/{**remainder}" }, AuthorizationPolicy = "default" });
+            routes.Add(new RouteConfig { RouteId = "engagements-v3", ClusterId = "engagements", Match = new RouteMatch { Path = "/api/v3/engagements/{**remainder}" }, AuthorizationPolicy = "default" });
             clusters.AddBackendCluster("engagements", configuration["Gateway:EngagementsAddress"], environment);
         }
         if (!string.IsNullOrWhiteSpace(configuration["Gateway:MessagingAddress"]))

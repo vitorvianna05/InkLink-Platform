@@ -119,6 +119,39 @@ public sealed class AccessControlTests(SecurityFixture fixture)
     }
 
     [Fact]
+    public async Task Admin_is_granted_only_by_administration_and_accumulates_with_existing_roles()
+    {
+        using var identity = new SecurityIdentityHost(fixture);
+        using var gateway = new SecurityGatewayHost(fixture, identity.Server.CreateHandler());
+        using var client = identity.CreateClient();
+        using var throughGateway = gateway.CreateClient();
+        var token = (await fixture.TokenAsync("dana"))["access_token"]!.GetValue<string>();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        throughGateway.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var id = (await client.GetFromJsonAsync<JsonObject>("/api/v1/profiles/me"))!["id"]!.GetValue<Guid>();
+        await using var database = fixture.Database.CreateOwnerContext();
+        var link = await database.ExternalAccounts.SingleAsync(account => account.ProfileId == id);
+        using (var scope = identity.Services.CreateScope())
+        {
+            var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+            Assert.True(await new ActivateArtist(accounts).ExecuteAsync(link.Issuer, link.Subject, CancellationToken.None));
+            Assert.Equal(new[] { "Client", "Artist" }, await RolesAsync(client));
+            // A requisição não concede Admin: nem pelo corpo nem por cabeçalhos forjados.
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/v1/profiles/me", new { displayName = "Dana", roles = new[] { "Admin" } })).StatusCode);
+            throughGateway.DefaultRequestHeaders.Add("X-Roles", "Admin");
+            Assert.DoesNotContain("Admin", await RolesAsync(throughGateway));
+            Assert.True(await new ActivateAdmin(accounts).ExecuteAsync(link.Issuer, link.Subject, CancellationToken.None));
+            Assert.False(await new ActivateAdmin(accounts).ExecuteAsync(link.Issuer, "unknown-" + Guid.NewGuid(), CancellationToken.None));
+        }
+        Assert.Equal(new[] { "Client", "Artist", "Admin" }, await RolesAsync(client));
+        Assert.Equal(new[] { "Client", "Artist", "Admin" }, await RolesAsync(throughGateway));
+        Assert.True((await database.Profiles.AsNoTracking().SingleAsync(profile => profile.Id == id)).IsAdmin);
+
+        static async Task<string[]> RolesAsync(HttpClient http) =>
+            (await http.GetFromJsonAsync<JsonObject>("/api/v1/profiles/me"))!["roles"]!.AsArray().Select(role => role!.GetValue<string>()).ToArray();
+    }
+
+    [Fact]
     public async Task Concurrent_first_access_and_distinct_issuers_preserve_unique_links()
     {
         using var identity = new SecurityIdentityHost(fixture);

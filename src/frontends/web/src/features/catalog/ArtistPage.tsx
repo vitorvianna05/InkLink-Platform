@@ -114,13 +114,14 @@ export function ArtistPage() {
   }
 
   const profile = artist.data;
+  const studios = profile.studios?.map((studio) => studio.name) ?? (profile.studio ? [profile.studio] : []);
   return (
     <article>
       {back}
       <div className="profile-header" style={{ marginTop: 16 }}>
         <div>
           <Avatar className="avatar large" name={profile.name} photoUrl={profile.photoUrl} />
-          <span className="eyebrow">{profile.studio}</span>
+          {studios.length > 0 && <span className="eyebrow">{studios.join(' · ')}</span>}
           <h1 style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>{profile.name}</h1>
           <p className="location">
             <MapPin size={14} aria-hidden="true" /> {profile.city}

@@ -8,13 +8,15 @@ internal static class EngagementsDocumentationExtensions
 {
     public static IServiceCollection AddEngagementsDocumentation(this IServiceCollection services)
     {
-        services.AddOpenApi(options =>
+        static void Configure(OpenApiOptions options)
         {
             options.AddSchemaTransformer<ProblemDetailsSchemaTransformer>();
             options.AddSchemaTransformer<EngagementInputSchemaTransformer>();
             options.AddOperationTransformer<AuthenticationOpenApi>();
             options.AddOperationTransformer<IdempotencyOpenApi>();
-        });
+        }
+        services.AddOpenApi(Configure);
+        services.AddOpenApi("v3", Configure);
         return services;
     }
 

@@ -44,7 +44,7 @@ public sealed class RabbitFlowTests(MessagingFixture fixture)
         using var publisher = fixture.Base.NewHost().WithWebHostBuilder(builder => builder.UseSetting("Broker:Uri", publisherUri).UseSetting("Broker:EnableWorkers", "true"));
         using var consumer = fixture.Host.WithWebHostBuilder(builder => builder.UseSetting("Broker:Uri", consumerUri).UseSetting("Broker:EnableWorkers", "true"));
         using var catalog = fixture.Base.Catalog.CreateClient(); catalog.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("bob"));
-        var published = await catalog.PutAsJsonAsync("/api/v1/artists/me", new { name = "Bob", studio = "EstÃºdio", city = "SÃ£o Paulo", biography = "PortfÃ³lio", styles = new[] { "Blackwork" }, startingPrice = 300 });
+        var published = await catalog.PutAsJsonAsync("/api/v2/artists/me", new { name = "Bob", city = "SÃ£o Paulo", biography = "PortfÃ³lio", styles = new[] { "Blackwork" }, startingPrice = 300 });
         Assert.True(published.IsSuccessStatusCode);
         var artist = (await published.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
         using var client = publisher.CreateClient(); client.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("alice"));

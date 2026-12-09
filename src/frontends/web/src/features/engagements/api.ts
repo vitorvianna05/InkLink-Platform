@@ -15,7 +15,7 @@ async function listAll(perspective: Perspective, signal?: AbortSignal): Promise<
   const items: Engagement[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < 10; i++) {
-    const page: Page<Engagement> = await getJson<Page<Engagement>>('/api/v2/engagements', { query: { perspective, limit: 100, cursor }, signal });
+  const page: Page<Engagement> = await getJson<Page<Engagement>>('/api/v3/engagements', { query: { perspective, limit: 100, cursor }, signal });
     items.push(...page.items);
     if (!page.hasMore) break;
     cursor = page.nextCursor;
@@ -29,7 +29,7 @@ export function useEngagements(perspective: Perspective, enabled = true) {
 }
 
 export function useEngagement(id: string) {
-  return useQuery({ queryKey: engagementKeys.detail(id), queryFn: ({ signal }) => getJson<Engagement>(`/api/v2/engagements/${id}`, { signal }) });
+  return useQuery({ queryKey: engagementKeys.detail(id), queryFn: ({ signal }) => getJson<Engagement>(`/api/v3/engagements/${id}`, { signal }) });
 }
 
 export function useProposals(id: string) {
@@ -52,7 +52,7 @@ export function useRequestEngagement() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ input, key }: { input: EngagementRequest; key: string }) =>
-      request<Engagement>('/api/v2/engagements', { method: 'POST', body: input, idempotencyKey: key }).then((r) => r.data),
+      request<Engagement>('/api/v3/engagements', { method: 'POST', body: input, idempotencyKey: key }).then((r) => r.data),
     onSuccess: (engagement) => {
       client.setQueryData(engagementKeys.detail(engagement.id), engagement);
       void client.invalidateQueries({ queryKey: ['engagements', 'list'] });

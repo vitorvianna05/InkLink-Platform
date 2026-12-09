@@ -6,6 +6,8 @@ namespace InkLink.Catalog.Infrastructure.Persistence;
 public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {
     public DbSet<Artist> Artists => Set<Artist>();
+    public DbSet<Studio> Studios => Set<Studio>();
+    public DbSet<ArtistStudio> ArtistStudios => Set<ArtistStudio>();
     public DbSet<Artwork> Artworks => Set<Artwork>();
     public DbSet<ObjectCleanup> ObjectCleanups => Set<ObjectCleanup>();
     public DbSet<Media.ArtistPhoto> ArtistPhotos => Set<Media.ArtistPhoto>();
@@ -33,6 +35,21 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.Property<string[]>("NormalizedStyles").IsRequired();
             entity.HasIndex("NormalizedName", nameof(Artist.Id));
             entity.HasIndex(artist => artist.StartingPrice);
+        });
+        model.Entity<Studio>(entity =>
+        {
+            entity.ToTable("studios");
+            entity.HasKey(studio => studio.Id);
+            entity.Property(studio => studio.Id).ValueGeneratedNever();
+            entity.Property(studio => studio.Name).HasMaxLength(160).IsRequired();
+        });
+        model.Entity<ArtistStudio>(entity =>
+        {
+            entity.ToTable("artist_studios");
+            entity.HasKey(link => new { link.StudioId, link.ArtistId });
+            entity.HasOne<Studio>().WithMany().HasForeignKey(link => link.StudioId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Artist>().WithMany().HasForeignKey(link => link.ArtistId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(link => link.ArtistId);
         });
         model.Entity<Artwork>(entity =>
         {

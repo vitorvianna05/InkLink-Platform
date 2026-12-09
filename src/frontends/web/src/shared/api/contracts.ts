@@ -19,6 +19,7 @@ export interface Page<T> {
 export interface Profile {
   id: Uuid;
   displayName: string;
+  roles?: string[];
   /** Foto de perfil (512 px) e miniatura (128 px); endereços assinados de curta duração quando privada. */
   photoUrl?: string | null;
   photoThumbnailUrl?: string | null;
@@ -28,13 +29,20 @@ export interface Profile {
 export interface ArtistCard {
   id: Uuid;
   name: string;
-  studio: string;
+  studios?: Studio[];
+  /** Compatibilidade temporária com consumidores Catalog v1. */
+  studio?: string;
   city: string;
   styles: string[];
   startingPrice: number;
   /** Foto pública do artista, projetada a partir da Identity (decisão 0018). */
   photoUrl?: string | null;
   photoThumbnailUrl?: string | null;
+}
+
+export interface Studio {
+  id: Uuid;
+  name: string;
 }
 
 export interface ArtistProfile extends ArtistCard {
@@ -65,7 +73,6 @@ export interface Suggestion {
 
 export interface ArtistInput {
   name: string;
-  studio: string;
   city: string;
   biography: string;
   styles: string[];
@@ -97,7 +104,9 @@ export interface FlashSnapshot {
 export interface CatalogSnapshot {
   artistId: Uuid;
   name: string;
-  studio: string;
+  studio?: string;
+  studios?: Studio[];
+  legacyStudio?: string | null;
   city: string;
   startingPrice: number;
   flash: FlashSnapshot | null;

@@ -17,7 +17,7 @@ internal static class Scenario
     public static async Task<EngagementView> EngagementAsync(SchedulingFixture fixture, bool accept = true)
     {
         using var catalog = fixture.Base.Catalog.CreateClient(); catalog.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("bob"));
-        var published = await catalog.PutAsJsonAsync("/api/v1/artists/me", new { name = "Bob Artist", studio = "Studio", city = "São Paulo", biography = "Portfolio", styles = new[] { "Blackwork" }, startingPrice = 300 });
+        var published = await catalog.PutAsJsonAsync("/api/v2/artists/me", new { name = "Bob Artist", city = "São Paulo", biography = "Portfolio", styles = new[] { "Blackwork" }, startingPrice = 300 });
         Assert.True(published.IsSuccessStatusCode);
         var artist = (await published.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
         using var alice = fixture.Base.Engagements.CreateClient(); alice.DefaultRequestHeaders.Authorization = new("Bearer", fixture.Base.Token("alice"));

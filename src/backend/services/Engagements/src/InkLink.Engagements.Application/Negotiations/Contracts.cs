@@ -5,11 +5,28 @@ namespace InkLink.Engagements.Application.Negotiations;
 public sealed record RequestInput(Guid ArtistId, string Idea, string BodyRegion, decimal ApproximateSizeCm, Guid? FlashId = null);
 public sealed record ProposalInput(string Description, decimal Amount);
 public sealed record FlashSnapshot(Guid Id, string Title, string ImageUrl, string AlternativeText, string Style, decimal? ReferencePrice);
-public sealed record CatalogContext(Guid ArtistId, Guid ArtistAccountId, string Name, string Studio, string City, decimal StartingPrice, FlashSnapshot? Flash);
-public sealed record CatalogSnapshot(Guid ArtistId, string Name, string Studio, string City, decimal StartingPrice, FlashSnapshot? Flash);
+public sealed record StudioSnapshot(Guid Id, string Name);
+public sealed record CatalogContext(Guid ArtistId, Guid ArtistAccountId, string Name, string? Studio, string City, decimal StartingPrice, FlashSnapshot? Flash,
+    IReadOnlyList<StudioSnapshot>? Studios = null);
+public sealed record CatalogSnapshot(Guid ArtistId, string Name, string Studio, string City, decimal StartingPrice, FlashSnapshot? Flash,
+    IReadOnlyList<StudioSnapshot>? Studios = null);
+public sealed record CatalogSnapshotV3(Guid ArtistId, string Name, IReadOnlyList<StudioSnapshot> Studios, string? LegacyStudio, string City, decimal StartingPrice, FlashSnapshot? Flash);
 public sealed record ProposalView(Guid Id, string Description, decimal Amount, string Currency, string State, DateTimeOffset CreatedAt, DateTimeOffset? AcceptedAt);
 public sealed record EngagementView(Guid Id, Guid ClientId, Guid ArtistAccountId, string Idea, string BodyRegion, decimal ApproximateSizeCm,
     CatalogSnapshot Catalog, string State, DateTimeOffset CreatedAt, long Revision, Guid? CurrentProposalId, ProposalView? CurrentProposal);
+public sealed record EngagementViewV3(Guid Id, Guid ClientId, Guid ArtistAccountId, string Idea, string BodyRegion, decimal ApproximateSizeCm,
+    CatalogSnapshotV3 Catalog, string State, DateTimeOffset CreatedAt, long Revision, Guid? CurrentProposalId, ProposalView? CurrentProposal)
+{
+    public static EngagementViewV3 From(EngagementView source)
+    {
+        var studios = source.Catalog.Studios ?? [];
+        var mapped = studios.Select(studio => new StudioSnapshot(studio.Id, studio.Name)).ToArray();
+        return new(source.Id, source.ClientId, source.ArtistAccountId, source.Idea, source.BodyRegion, source.ApproximateSizeCm,
+            new(source.Catalog.ArtistId, source.Catalog.Name, mapped, mapped.Length == 0 ? source.Catalog.Studio : null,
+                source.Catalog.City, source.Catalog.StartingPrice, source.Catalog.Flash), source.State, source.CreatedAt,
+            source.Revision, source.CurrentProposalId, source.CurrentProposal);
+    }
+}
 public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, bool HasMore, int Total);
 public sealed record Creation<T>(T Value, bool Created);
 public sealed record EngagementChange<T>(T Result, Proposal? NewProposal = null);

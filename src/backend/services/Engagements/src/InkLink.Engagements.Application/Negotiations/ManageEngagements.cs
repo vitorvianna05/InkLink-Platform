@@ -25,7 +25,9 @@ public sealed class ManageEngagements(ICurrentEngagementsAccount current, IEngag
             return new((await store.ReadAsync(previous.Id, account.Id, cancellationToken))!, false);
         }
         var context = await catalog.GetAsync(input.ArtistId, input.FlashId, cancellationToken);
-        var snapshot = new CatalogSnapshot(context.ArtistId, context.Name, context.Studio, context.City, context.StartingPrice, context.Flash);
+        var studioSnapshots = context.Studios ?? [];
+        var snapshot = new CatalogSnapshot(context.ArtistId, context.Name, studioSnapshots.FirstOrDefault()?.Name ?? context.Studio ?? string.Empty,
+            context.City, context.StartingPrice, context.Flash, studioSnapshots);
         var engagement = Engagement.Create(account.Id, context.ArtistAccountId, input.ArtistId, input.FlashId, input.Idea, input.BodyRegion,
             input.ApproximateSizeCm, JsonSerializer.Serialize(snapshot), key, fingerprint, DateTimeOffset.UtcNow);
         var result = await store.CreateAsync(engagement, PrepareEngagementCreation.Apply, cancellationToken);

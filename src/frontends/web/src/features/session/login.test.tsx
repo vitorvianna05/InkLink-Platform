@@ -8,8 +8,8 @@ import { server } from '@/test/server';
 
 const catalogEmpty = () =>
   server.use(
-    http.get('/api/v1/artists', () => HttpResponse.json(page([]))),
-    http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
+    http.get('/api/v2/artists', () => HttpResponse.json(page([]))),
+    http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
   );
 
 afterEach(() => vi.restoreAllMocks());

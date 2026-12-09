@@ -37,6 +37,15 @@ export function RequireArtist({ children }: { children: (session: Session) => Re
   );
 }
 
+/** Painel administrativo, condicionado ao role interno consultado pela Identity. */
+export function RequireAdmin({ children }: { children: (session: Session) => ReactNode }) {
+  return (
+    <RequireSession message="Entre com uma conta autorizada para administrar estúdios.">
+      {(session) => session.isAdmin ? children(session) : <EmptyState title="Acesso restrito à administração."><p>Esta conta não possui a função Admin.</p></EmptyState>}
+    </RequireSession>
+  );
+}
+
 /** Avisos globais de sessão: expiração e bloqueio da janela de login. */
 export function SessionNotices() {
   const { expired, reauthenticate, signingIn, dismissExpired, popupBlocked } = useSession();

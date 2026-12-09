@@ -11,6 +11,7 @@ internal static class AdministrationServiceExtensions
     {
         services.AddLogging();
         services.AddScoped<ActivateArtist>();
+        services.AddScoped<ActivateAdmin>();
         services.AddIdentityInfrastructure(configuration);
         return services;
     }

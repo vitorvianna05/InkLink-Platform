@@ -18,11 +18,15 @@ internal static class CatalogPublishingEndpointExtensions
 
     public static IEndpointRouteBuilder MapCatalogPublishing(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPut("/api/v1/artists/me", async (ArtistInput input, PublishArtist publish, CancellationToken cancellationToken) =>
+        endpoints.MapPut("/api/v2/artists/me", async (ArtistInputV2 input, PublishArtistV2 publish, CancellationToken ct) =>
         {
-            var result = await publish.ExecuteAsync(input, cancellationToken);
-            return result.Created ? Results.Created("/api/v1/artists/" + result.Profile.Id, result.Profile) : Results.Ok(result.Profile);
-        }).WithTags("Publication").RequireCatalogAccount().Produces<ArtistProfile>().Produces<ArtistProfile>(201).WithPublishingErrors();
+            var result = await publish.ExecuteAsync(input, ct);
+            return result.Created ? Results.Created("/api/v2/artists/" + result.Profile.Id, result.Profile) : Results.Ok(result.Profile);
+        }).WithTags("Publication v2").RequireCatalogAccount().Produces<ArtistProfileV2>().Produces<ArtistProfileV2>(201).WithPublishingErrors();
+        endpoints.MapPut("/api/v1/artists/me", () => Results.Problem(statusCode: StatusCodes.Status410Gone,
+            title: "Artist profile writes moved to Catalog v2. Use /api/v2/artists/me with the studios list managed by an administrator.",
+            extensions: new Dictionary<string, object?> { ["code"] = "catalog.artist_v1_write_retired" }))
+            .RequireAuthorization(InkLink.Authentication.AccessTokens.UserPolicy).ExcludeFromDescription();
         foreach (var kind in new[] { ArtworkKind.Tattoo, ArtworkKind.Flash })
         {
             var segment = kind == ArtworkKind.Flash ? "flashes" : "tattoos";

@@ -14,9 +14,9 @@ describe('Explorar', () => {
     anonymous();
     const searches: string[] = [];
     server.use(
-      http.get('/api/v1/artists', () => HttpResponse.json(page([rafael]))),
-      http.get('/api/v1/artists/suggestions', () => HttpResponse.json([])),
-      http.get('/api/v1/artists/search', ({ request }) => {
+      http.get('/api/v2/artists', () => HttpResponse.json(page([rafael]))),
+      http.get('/api/v2/artists/suggestions', () => HttpResponse.json([])),
+      http.get('/api/v2/artists/search', ({ request }) => {
         searches.push(new URL(request.url).search);
         return HttpResponse.json(page([rafael]));
       }),
@@ -42,8 +42,8 @@ describe('Explorar', () => {
   it('percorre sugestões com setas, seleciona com Enter e fecha com Escape', async () => {
     anonymous();
     server.use(
-      http.get('/api/v1/artists', () => HttpResponse.json(page([rafael]))),
-      http.get('/api/v1/artists/suggestions', ({ request }) => {
+      http.get('/api/v2/artists', () => HttpResponse.json(page([rafael]))),
+      http.get('/api/v2/artists/suggestions', ({ request }) => {
         const term = new URL(request.url).searchParams.get('term');
         return HttpResponse.json(
           term === 'sao'
@@ -78,8 +78,8 @@ describe('Explorar', () => {
   it('exibe estado vazio distinto de erro', async () => {
     anonymous();
     server.use(
-      http.get('/api/v1/artists', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/artists/search', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/artists', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/artists/search', () => HttpResponse.json(page([]))),
     );
     renderApp('/explorar?buscar=1&q=nada');
     expect(await screen.findByText('Ainda não encontramos essa conexão.')).toBeInTheDocument();
@@ -88,8 +88,8 @@ describe('Explorar', () => {
   it('informa indisponibilidade sem fingir resultado vazio', async () => {
     anonymous();
     server.use(
-      http.get('/api/v1/artists', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/artists/search', () => HttpResponse.json({ status: 503, code: 'catalog.database_unavailable' }, { status: 503 })),
+      http.get('/api/v2/artists', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/artists/search', () => HttpResponse.json({ status: 503, code: 'catalog.database_unavailable' }, { status: 503 })),
     );
     renderApp('/explorar?buscar=1');
     expect(await screen.findByText('Serviço temporariamente indisponível.')).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('Explorar', () => {
 
   it('favoritar exige login de visitantes', async () => {
     anonymous();
-    server.use(http.get('/api/v1/artists', () => HttpResponse.json(page([rafael]))));
+    server.use(http.get('/api/v2/artists', () => HttpResponse.json(page([rafael]))));
     renderApp('/');
     const button = await screen.findByRole('button', { name: 'Salvar Rafael Moura nos favoritos' });
     const assign = vi.spyOn(browser, 'assign').mockImplementation(() => undefined);

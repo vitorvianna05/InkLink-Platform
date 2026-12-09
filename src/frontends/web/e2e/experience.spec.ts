@@ -189,3 +189,33 @@ for (const width of widths) {
     await expect(page.getByRole('button', { name: 'Abrir menu da conta' })).toBeFocused();
   });
 }
+
+for (const width of widths) {
+  test(`painel Admin de estúdios ${width}px sem sobreposição e operável por teclado`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockBackend(page, 'admin');
+    await page.goto('/admin/estudios');
+    await expect(page.getByRole('heading', { level: 1, name: 'Estúdios' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Estúdios cadastrados' })).toBeVisible();
+    await expect(page.getByLabel('Nome do estúdio')).toHaveCount(2);
+    const name = page.getByLabel('Nome público');
+    await name.focus();
+    await page.keyboard.type('Novo estúdio');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Criar estúdio' })).toBeFocused();
+    const created = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v2/admin/studios'));
+    await page.keyboard.press('Enter');
+    expect((await created).headers()['x-csrf-token']).toBe('t');
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `test-results/screens/${width}_admin-estudios.png`, fullPage: true });
+  });
+}
+
+for (const role of ['client', 'artist'] as const) {
+  test(`painel Admin recusa conta ${role} sem a função Admin`, async ({ page }) => {
+    await mockBackend(page, role);
+    await page.goto('/admin/estudios');
+    await expect(page.getByText('Acesso restrito à administração.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Admin: estúdios' })).toHaveCount(0);
+  });
+}

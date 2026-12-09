@@ -49,7 +49,8 @@ public sealed class IdentityTests(PostgresFixture postgres) : IClassFixture<Post
         using var host = new IdentityHost(postgres.AppConnection, julia.Id);
         using var scope = host.Services.CreateScope();
         var result = await scope.ServiceProvider.GetRequiredService<GetMyProfile>().ExecuteAsync();
-        Assert.Equal(new ProfileResponse(julia.Id, "Júlia Vieira"), result.Profile);
+        Assert.Equal(new ProfileResponse(julia.Id, "Júlia Vieira", []), result.Profile! with { Roles = [] });
+        Assert.Equal(["Client"], result.Profile.Roles);
         using var client = host.CreateClient();
         var response = await client.GetAsync("/api/v1/profiles/" + other.Id);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);

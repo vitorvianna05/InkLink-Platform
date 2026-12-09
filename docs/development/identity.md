@@ -48,7 +48,7 @@ Para outros ambientes, forneça IdentityDatabase__ConnectionString pelo gerencia
 
 ## Migrações controladas
 
-A migração InitialProfile e o snapshot estão versionados em Infrastructure/Migrations. Aplicar novamente é seguro: EF verifica o histórico no schema privado. Em desenvolvimento, use Apply-Migrations.ps1; nunca troque a conexão da aplicação por uma credencial com DDL.
+A migração InitialProfile, a coluna `AdminRole` e os snapshots estão versionados em Infrastructure/Migrations. Contas existentes recebem `is_admin=false`. Aplicar novamente é seguro: EF verifica o histórico no schema privado. Em desenvolvimento, use Apply-Migrations.ps1; nunca troque a conexão da aplicação por uma credencial com DDL.
 
 Para preparar uma publicação, gere SQL revisável ou um bundle com a mesma versão de ferramentas. Exemplo sem aplicar no banco:
 

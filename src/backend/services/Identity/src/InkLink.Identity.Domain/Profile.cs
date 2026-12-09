@@ -5,7 +5,9 @@ public sealed class Profile
     private Profile() { }
     public Guid Id { get; private set; }
     public bool IsArtist { get; private set; }
+    public bool IsAdmin { get; private set; }
     public void ActivateArtist() => IsArtist = true;
+    public void ActivateAdmin() => IsAdmin = true;
     public void Rename(string displayName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);

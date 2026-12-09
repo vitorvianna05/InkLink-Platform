@@ -23,8 +23,8 @@ internal static class GatewayDocumentationExtensions
             documents.Add(new(name, new Uri(uri.ToString().TrimEnd('/') + "/"), prefixes));
         }
         Add("identity", "Gateway:IdentityAddress", "/api/v1/profiles", "/api/v1/registration");
-        Add("catalog", "Gateway:CatalogAddress", "/api/v1/artists", "/api/v1/favorites", "/api/v2/artists");
-        Add("engagements", "Gateway:EngagementsAddress", "/api/v2/engagements");
+        Add("catalog", "Gateway:CatalogAddress", "/api/v1/artists", "/api/v1/favorites", "/api/v2/artists", "/api/v2/admin/studios", "/api/v2/favorites");
+        Add("engagements", "Gateway:EngagementsAddress", "/api/v2/engagements", "/api/v3/engagements");
         Add("messaging", "Gateway:MessagingAddress", "/api/v1/conversations");
         Add("scheduling", "Gateway:SchedulingAddress", "/api/v1/scheduling");
         Add("finance", "Gateway:FinanceAddress", "/api/v1/finance");

@@ -10,7 +10,7 @@ Este guia complementa [Identity/P01](identity.md) e a [decisão 0007](../decisio
 | Gateway | src/backend/gateway/InkLink.Gateway | Validar access tokens e encaminhar chamadas a Identity via YARP. |
 | BFF | src/backend/bff/InkLink.Bff | Login OIDC/PKCE, sessão por cookie e encaminhamento com token do servidor. |
 | Authentication | src/backend/building-blocks/InkLink.Authentication | Validação técnica de tokens e políticas de chamador; sem domínio compartilhado. |
-| Admin | src/backend/services/Identity/tools/InkLink.Identity.Admin | Ativar Artist em conta já vinculada, fora da superfície HTTP pública. |
+| Admin | src/backend/services/Identity/tools/InkLink.Identity.Admin | Conceder Artist ou Admin em conta já vinculada, fora da superfície HTTP pública. |
 
 Identity, BFF e Keycloak usam bancos privados. BFF não lê o banco de Identity. Keycloak não recebe migrações do produto. Tickets e chaves do BFF são dados operacionais, não entidades compartilhadas entre serviços.
 
@@ -92,6 +92,14 @@ dotnet run --project src/backend/services/Identity/tools/InkLink.Identity.Admin 
 ~~~
 
 A listagem traz perfil, nome, data do pedido, issuer e subject, que são os argumentos de `grant-artist`.
+
+O role interno Admin também só pode ser concedido por operação confiável. Use o mesmo executável, com `IdentityDatabase__ConnectionString` configurada com a credencial operacional da Identity:
+
+~~~powershell
+dotnet run --project src/backend/services/Identity/tools/InkLink.Identity.Admin --configuration Release --no-build -- grant-admin https://localhost:5189/realms/inklink SUBJECT_DO_KEYCLOAK
+~~~
+
+O painel web não concede roles. `GET /api/v1/profiles/me` inclui `Admin` no array `roles` quando Identity confirma a atribuição; nenhuma função é derivada de formulário, claim do Keycloak, header ou BFF.
 
 ## Ativação administrativa de Artist
 

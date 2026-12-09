@@ -21,6 +21,11 @@ public sealed class EfEngagementContextReader(CatalogDbContext database, Media.A
                 ?? throw new CatalogFailure(CatalogError.NotFound, "catalog.flash_not_found");
             flash = new(artwork.Id, artwork.Title, urls.Resolve(artwork.ImageKey, artwork.ImageUrl).Detail, artwork.AlternativeText, artwork.Style, artwork.ReferencePrice);
         }
-        return new(artist.Id, artist.OwnerId, artist.Name, artist.Studio, artist.City, artist.StartingPrice, flash);
+        var studios = await (from link in database.ArtistStudios.AsNoTracking()
+                             join studio in database.Studios.AsNoTracking() on link.StudioId equals studio.Id
+                             where link.ArtistId == artistId
+                             orderby studio.Name, studio.Id
+                             select new StudioView(studio.Id, studio.Name)).ToListAsync(cancellationToken);
+        return new(artist.Id, artist.OwnerId, artist.Name, artist.Studio, artist.City, artist.StartingPrice, flash, studios);
     }
 }

@@ -5,6 +5,7 @@ import { ArtistPage } from '@/features/catalog/ArtistPage';
 import { DiscoverPage } from '@/features/catalog/DiscoverPage';
 import { ExplorePage } from '@/features/catalog/ExplorePage';
 import { PortfolioPage } from '@/features/catalog/PortfolioPage';
+import { StudioAdministrationPage } from '@/features/studios/StudioAdministrationPage';
 import { EngagementPage } from '@/features/engagements/EngagementPage';
 import { MySpacePage } from '@/features/engagements/MySpacePage';
 import { FinancePage } from '@/features/finance/FinancePage';
@@ -68,6 +69,7 @@ export function AppRoutes() {
           <Route path="financeiro" element={<FinancePage />} />
           <Route path="portfolio" element={<PortfolioPage />} />
         </Route>
+        <Route path="admin/estudios" element={<StudioAdministrationPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

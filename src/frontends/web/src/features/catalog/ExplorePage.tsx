@@ -33,7 +33,7 @@ function useFilterOptions() {
     queryKey: ['catalog', 'filter-options'],
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {
-      const page = await getJson<Page<ArtistCard>>('/api/v1/artists', { query: { limit: 100 }, signal });
+      const page = await getJson<Page<ArtistCard>>('/api/v2/artists', { query: { limit: 100 }, signal });
       const collator = new Intl.Collator('pt-BR');
       const styles = [...new Set(page.items.flatMap((a) => a.styles))].sort(collator.compare);
       const cities = [...new Set(page.items.map((a) => a.city))].sort(collator.compare);

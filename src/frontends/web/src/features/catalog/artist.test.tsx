@@ -20,9 +20,9 @@ const flash: Artwork = { id: 'f1', title: 'Mariposa lunar', imageUrl: 'https://i
 
 function catalog() {
   server.use(
-    http.get('/api/v1/artists/a1', () => HttpResponse.json(profile)),
-    http.get('/api/v1/artists/a1/tattoos', () => HttpResponse.json(page([tattoo]))),
-    http.get('/api/v1/artists/a1/flashes', () => HttpResponse.json(page([flash]))),
+    http.get('/api/v2/artists/a1', () => HttpResponse.json(profile)),
+    http.get('/api/v2/artists/a1/tattoos', () => HttpResponse.json(page([tattoo]))),
+    http.get('/api/v2/artists/a1/flashes', () => HttpResponse.json(page([flash]))),
   );
 }
 
@@ -45,7 +45,7 @@ describe('perfil público', () => {
 
   it('artista inexistente informa o erro e oferece navegação', async () => {
     anonymous();
-    server.use(http.get('/api/v1/artists/zz', () => problem(404, 'catalog.not_found')));
+    server.use(http.get('/api/v2/artists/zz', () => problem(404, 'catalog.not_found')));
     renderApp('/artistas/zz');
     expect(await screen.findByText('Não encontramos este conteúdo.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Explorar artistas' }).length).toBeGreaterThan(0);
@@ -71,15 +71,15 @@ describe('perfil público', () => {
       currentProposal: null,
     };
     server.use(
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
-      http.post('/api/v2/engagements', async ({ request }) => {
+      http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
+      http.post('/api/v3/engagements', async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         key = request.headers.get('Idempotency-Key');
         return HttpResponse.json(created, { status: 201 });
       }),
-      http.get('/api/v2/engagements/e1', () => HttpResponse.json(created)),
+      http.get('/api/v3/engagements/e1', () => HttpResponse.json(created)),
       http.get('/api/v2/engagements/e1/proposals', () => HttpResponse.json(page([]))),
       http.get('/api/v2/engagements/e1/lifecycle', () => HttpResponse.json({ requiresReservation: false, state: 'Negotiating', operations: [] })),
       http.get('/api/v1/scheduling/calendar', () => HttpResponse.json(page([]))),
@@ -108,8 +108,8 @@ describe('perfil público', () => {
     let complete!: () => void;
     const pending = new Promise<void>((resolve) => { complete = resolve; });
     server.use(
-      http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     server.use(http.get('/bff/session', async () => {

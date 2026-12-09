@@ -24,7 +24,7 @@ describe('sessão e áreas por função', () => {
     signedIn(artist, true);
     server.use(
       http.get('/api/v1/finance/dashboard', () => problem(503, 'finance.source_unavailable')),
-      http.get('/api/v2/engagements', () => HttpResponse.json(page([]))),
+      http.get('/api/v3/engagements', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
     );
     renderApp('/estudio');
@@ -36,9 +36,9 @@ describe('sessão e áreas por função', () => {
   it('sessão expirada durante o uso abre o aviso sem perder a página', async () => {
     signedIn(client, false);
     server.use(
-      http.get('/api/v2/engagements', () => problem(401, 'session.required')),
+      http.get('/api/v3/engagements', () => problem(401, 'session.required')),
       http.get('/api/v1/scheduling/calendar', () => HttpResponse.json(page([]))),
-      http.get('/api/v1/favorites', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/favorites', () => HttpResponse.json(page([]))),
       http.get('/api/v1/conversations', () => HttpResponse.json(page([]))),
       http.get('/api/v1/registration', () => problem(401, 'session.required')),
     );
@@ -51,7 +51,7 @@ describe('sessão e áreas por função', () => {
     signedIn(client, false);
     let csrf: string | null = null;
     server.use(
-      http.get('/api/v1/artists', () => HttpResponse.json(page([]))),
+      http.get('/api/v2/artists', () => HttpResponse.json(page([]))),
       http.post('/bff/logout', ({ request }) => {
         csrf = request.headers.get('X-CSRF-TOKEN');
         // Como o BFF real: depois da saída, /bff/session volta a responder 401.

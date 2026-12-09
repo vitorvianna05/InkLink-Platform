@@ -18,6 +18,15 @@ internal sealed class EfCatalogQueries(CatalogDbContext database, Media.ArtworkI
             : profile;
     }
 
+    public async Task<ArtistProfileV2?> FindArtistV2Async(Guid id, CancellationToken cancellationToken)
+    {
+        var legacy = await FindArtistAsync(id, cancellationToken);
+        if (legacy is null) return null;
+        var studios = await StudiosForAsync([id], cancellationToken);
+        return new(legacy.Id, legacy.Name, studios.GetValueOrDefault(id, []), legacy.City, legacy.Biography, legacy.Styles,
+            legacy.StartingPrice, legacy.PhotoUrl, legacy.PhotoThumbnailUrl);
+    }
+
     public async Task<QuerySlice<ArtistCard>> SearchAsync(SearchCriteria criteria, PagePosition? after, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
@@ -48,6 +57,26 @@ internal sealed class EfCatalogQueries(CatalogDbContext database, Media.ArtworkI
         await transaction.CommitAsync(cancellationToken);
         var cards = await photos.ApplyAsync(page.Select(value => new ArtistCard(value.Id, value.Name, value.Studio, value.City, value.Styles, value.StartingPrice)).ToArray(), cancellationToken);
         return new(cards, next, total);
+    }
+
+    public async Task<QuerySlice<ArtistCardV2>> SearchV2Async(SearchCriteria criteria, PagePosition? after, CancellationToken cancellationToken)
+    {
+        var legacy = await SearchAsync(criteria, after, cancellationToken);
+        var studios = await StudiosForAsync(legacy.Items.Select(item => item.Id).ToArray(), cancellationToken);
+        var cards = legacy.Items.Select(item => new ArtistCardV2(item.Id, item.Name, studios.GetValueOrDefault(item.Id, []), item.City,
+            item.Styles, item.StartingPrice, item.PhotoUrl, item.PhotoThumbnailUrl)).ToArray();
+        return new(cards, legacy.Next, legacy.Total);
+    }
+
+    private async Task<Dictionary<Guid, IReadOnlyList<StudioView>>> StudiosForAsync(Guid[] artistIds, CancellationToken cancellationToken)
+    {
+        if (artistIds.Length == 0) return [];
+        var rows = await (from link in database.ArtistStudios.AsNoTracking()
+                          join studio in database.Studios.AsNoTracking() on link.StudioId equals studio.Id
+                          where artistIds.Contains(link.ArtistId)
+                          orderby studio.Name, studio.Id
+                          select new { link.ArtistId, Studio = new StudioView(studio.Id, studio.Name) }).ToListAsync(cancellationToken);
+        return rows.GroupBy(row => row.ArtistId).ToDictionary(group => group.Key, group => (IReadOnlyList<StudioView>)group.Select(row => row.Studio).ToArray());
     }
 
     public async Task<IReadOnlyList<Suggestion>> SuggestAsync(string term, int limit, CancellationToken cancellationToken)

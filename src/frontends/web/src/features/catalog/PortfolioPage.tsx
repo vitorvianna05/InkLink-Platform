@@ -37,7 +37,6 @@ function storeId(profileId: string, artistId: string) {
 function ProfileForm({ initial, onPublished }: { initial: ArtistProfile | null; onPublished: (profile: ArtistProfile) => void }) {
   const publish = usePublishArtist();
   const [name, setName] = useState(initial?.name ?? '');
-  const [studio, setStudio] = useState(initial?.studio ?? '');
   const [city, setCity] = useState(initial?.city ?? '');
   const [biography, setBiography] = useState(initial?.biography ?? '');
   const [styles, setStyles] = useState(initial?.styles.join(', ') ?? '');
@@ -53,25 +52,25 @@ function ProfileForm({ initial, onPublished }: { initial: ArtistProfile | null; 
         setError(null);
         const startingPrice = parseAmount(price);
         const styleList = styles.split(',').map((s) => s.trim()).filter(Boolean);
-        if (!name.trim() || !studio.trim() || !city.trim() || !biography.trim()) return setError('Preencha nome, estúdio, cidade e biografia.');
+        if (!name.trim() || !city.trim() || !biography.trim()) return setError('Preencha nome, cidade e biografia.');
         if (styleList.length === 0) return setError('Informe ao menos um estilo.');
         if (startingPrice === null) return setError('Informe o preço inicial de referência.');
         publish.mutate(
-          { name: name.trim(), studio: studio.trim(), city: city.trim(), biography: biography.trim(), styles: styleList, startingPrice },
+          { name: name.trim(), city: city.trim(), biography: biography.trim(), styles: styleList, startingPrice },
           { onSuccess: onPublished },
         );
       }}
     >
       <h3>{initial ? 'Editar perfil público' : 'Publicar perfil público'}</h3>
       <p className="muted">A publicação é imediata no catálogo.</p>
+      <p className="muted" aria-label="Estúdios vinculados">
+        Estúdios vinculados: {initial?.studios?.length ? initial.studios.map((studio) => studio.name).join(' · ') : 'nenhum'}.
+        {' '}Os vínculos são gerenciados pela administração.
+      </p>
       <div className="form-grid">
         <label className="field">
           <span>Nome público</span>
           <input value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Estúdio</span>
-          <input value={studio} onChange={(e) => setStudio(e.target.value)} />
         </label>
         <label className="field">
           <span>Cidade</span>

@@ -19,15 +19,19 @@ const studioLinks: NavItem[] = [
   { to: '/estudio/financeiro', label: 'Financeiro' },
   { to: '/estudio/portfolio', label: 'Portfólio' },
 ];
+const adminLinks: NavItem[] = [{ to: '/admin/estudios', label: 'Estúdios' }];
 
 export function Layout() {
   const location = useLocation();
   const { session, status } = useSession();
   const inStudio = location.pathname.startsWith('/estudio');
-  const links = inStudio ? studioLinks : clientLinks;
+  const inAdmin = location.pathname.startsWith('/admin');
+  const links = inAdmin ? adminLinks : inStudio ? studioLinks : clientLinks;
   // Artistas alternam entre as áreas pela navegação; o menu da conta oferece o mesmo atalho.
   const areaSwitch: NavItem[] = session?.isArtist ? [inStudio ? { to: '/meu-espaco', label: 'Área do cliente' } : { to: '/estudio', label: 'Estúdio do artista' }] : [];
   const areaLinks = [...links, ...areaSwitch];
+  if (session?.isAdmin && !inAdmin) areaLinks.push({ to: '/admin/estudios', label: 'Admin: estúdios' });
+  if (session?.isAdmin && inAdmin) areaLinks.push({ to: '/', label: 'Área do cliente' });
 
   return (
     <>
@@ -40,10 +44,10 @@ export function Layout() {
             INK<span>LINK</span>
             <i aria-hidden="true" />
           </NavLink>
-          <span className="area-badge" aria-label={`Área atual: ${inStudio ? 'Estúdio do artista' : 'Área do cliente'}`}>
-            {inStudio ? 'Estúdio' : 'Cliente'}
+          <span className="area-badge" aria-label={`Área atual: ${inAdmin ? 'Administração' : inStudio ? 'Estúdio do artista' : 'Área do cliente'}`}>
+            {inAdmin ? 'Admin' : inStudio ? 'Estúdio' : 'Cliente'}
           </span>
-          <nav className="main-nav" aria-label={inStudio ? 'Navegação do estúdio' : 'Navegação principal'}>
+          <nav className="main-nav" aria-label={inAdmin ? 'Navegação administrativa' : inStudio ? 'Navegação do estúdio' : 'Navegação principal'}>
             {areaLinks.map((link) => (
               <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
                 {link.label}

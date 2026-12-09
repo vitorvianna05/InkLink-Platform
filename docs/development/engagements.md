@@ -19,13 +19,13 @@ Configuração obrigatória em User Secrets/ambiente: `EngagementsDatabase:Conne
 
 ## API
 
-Todas as rotas exigem token de usuário aprovado. Identidade interna e Artist são confirmados no serviço Identity; headers e campos de identidade fornecidos pelo cliente não concedem acesso. Respostas privadas usam `Cache-Control: no-store`. OpenAPI em `/openapi/v1.json` em Development/Testing. `/health/live` verifica processo; `/health/ready` consulta o schema de Engagements.
+Todas as rotas exigem token de usuário aprovado. Identidade interna e Artist são confirmados no serviço Identity; headers e campos de identidade fornecidos pelo cliente não concedem acesso. Respostas privadas usam `Cache-Control: no-store`. OpenAPI em `/openapi/v1.json` e `/openapi/v3.json` em Development/Testing. `/health/live` verifica processo; `/health/ready` consulta o schema de Engagements.
 
 | Método e rota | Entrada / resultado |
 | --- | --- |
-| POST `/api/v2/engagements` | `artistId`, `idea`, `bodyRegion`, `approximateSizeCm`, `flashId` opcional. Header `Idempotency-Key` UUID. 201 com Location; repetição 200. |
-| GET `/api/v2/engagements` | `perspective=client` (padrão) ou `artist`, `limit` 1–100 (padrão 20), `cursor`. Retorna items, total, hasMore, nextCursor. |
-| GET `/api/v2/engagements/{id}` | Detalhe autorizado, snapshot do catálogo e apenas a proposta vigente em currentProposal. |
+| POST `/api/v3/engagements` | `artistId`, `idea`, `bodyRegion`, `approximateSizeCm`, `flashId` opcional. Header `Idempotency-Key` UUID. 201 com Location; repetição 200. Resposta inclui o snapshot de estúdios. |
+| GET `/api/v3/engagements` | `perspective=client` (padrão) ou `artist`, `limit` 1–100 (padrão 20), `cursor`. Retorna items, total, hasMore, nextCursor e snapshot compatível. |
+| GET `/api/v3/engagements/{id}` | Detalhe autorizado com snapshot do catálogo, estúdios imutáveis e proposta vigente em currentProposal. Históricos anteriores à mudança expõem `studios: []` e `legacyStudio` quando aplicável. |
 | POST `/api/v2/engagements/{id}/proposals` | Artist participante; `description`, `amount`; header `Idempotency-Key` UUID. 201 com Location, repetição 200. Substitui proposta vigente pendente. |
 | GET `/api/v2/engagements/{id}/proposals` | Histórico paginado: limit 1–100 (padrão 20), cursor vinculado à conta/atendimento; items, total, hasMore, nextCursor. |
 | GET `/api/v2/engagements/{id}/proposals/{proposalId}` | Versão específica para participante autorizado. |
@@ -56,7 +56,11 @@ Alternativa sem Docker: `INKLINK_TEST_POSTGRES` pode apontar exclusivamente para
 
 ## Transição de versão após revisão de P04
 
-A revisão de conformidade substituiu a coleção ilimitada `proposals` do atendimento por `currentProposal` (objeto ou null). O histórico completo é recuperado por páginas em GET `/api/v2/engagements/{id}/proposals`; o GET de uma versão e o aceite carregam apenas os registros relevantes. A rota antiga `/api/v1/engagements` e seus subrecursos retornam 410 `engagements.api_version_retired` para usuários autenticados, indicando a migração. Não há redirecionamento automático de escritas. Identity/Catalog permanecem em v1. Gateway e BFF encaminham Engagements v2 com a mesma autorização e defesa CSRF.
+A revisão de conformidade substituiu a coleção ilimitada `proposals` do atendimento por `currentProposal` (objeto ou null). O histórico completo é recuperado por páginas em GET `/api/v2/engagements/{id}/proposals`; o GET de uma versão e o aceite carregam apenas os registros relevantes. A rota antiga `/api/v1/engagements` e seus subrecursos retornam 410 `engagements.api_version_retired` para usuários autenticados, indicando a migração. Não há redirecionamento automático de escritas. Identity/Catalog permanecem em v1 para seus contratos legados; Gateway e BFF encaminham Engagements v2 com a mesma autorização e defesa CSRF.
+
+### Snapshot de estúdios (P14)
+
+As operações de criação/listagem/detalhe usam Engagements v3 e guardam os IDs e nomes dos estúdios associados ao artista no instante do pedido. A lista é uma fotografia imutável: renomear ou desassociar estúdios depois não altera o atendimento. Dados históricos sem essa lista permanecem legíveis usando `legacyStudio`; nenhuma escolha de unidade ou mudança de Agenda faz parte deste incremento. Propostas e operações de ciclo de vida continuam em v2.
 
 Não havia entrega publicada ou frontend consumidor de P04 nos registros da entrega. Consumidores locais devem trocar o prefixo por v2, usar `currentProposal` em listagem/detalhe e percorrer `nextCursor` para consultar versões anteriores. UUIDs, propostas, chaves idempotentes e seus efeitos persistidos são preservados: a correção não requer migração ou recriação dos bancos. Depois de timeout, a mesma chave/corpo pode ser repetida no endpoint v2.
 

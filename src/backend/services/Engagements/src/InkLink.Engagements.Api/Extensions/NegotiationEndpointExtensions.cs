@@ -32,6 +32,20 @@ internal static class NegotiationEndpointExtensions
             manage.ReadProposalAsync(id, proposalId, cancellationToken)).RequireEngagementsAccount().Produces<ProposalView>().WithErrors();
         group.MapPut("/{id:guid}/proposals/{proposalId:guid}/acceptance", (Guid id, Guid proposalId, ManageEngagements manage, CancellationToken cancellationToken) =>
             manage.AcceptAsync(id, proposalId, cancellationToken)).RequireEngagementsAccount().Produces<ProposalView>().WithErrors();
+        var v3 = endpoints.MapGroup("/api/v3/engagements").WithTags("Engagements v3");
+        v3.MapPost("", async (RequestInput input, HttpContext http, ManageEngagements manage, CancellationToken ct) =>
+        {
+            var result = await manage.RequestAsync(input, Key(http), ct);
+            var view = EngagementViewV3.From(result.Value);
+            return result.Created ? Results.Created($"/api/v3/engagements/{view.Id}", view) : Results.Ok(view);
+        }).RequireEngagementsAccount().Produces<EngagementViewV3>(201).Produces<EngagementViewV3>().WithErrors();
+        v3.MapGet("", async (ManageEngagements manage, CancellationToken ct, string perspective = "client", int limit = 20, string? cursor = null) =>
+        {
+            var page = await manage.ListAsync(perspective, limit, cursor, ct);
+            return new Page<EngagementViewV3>(page.Items.Select(EngagementViewV3.From).ToArray(), page.NextCursor, page.HasMore, page.Total);
+        }).RequireEngagementsAccount().Produces<Page<EngagementViewV3>>().WithErrors();
+        v3.MapGet("/{id:guid}", async (Guid id, ManageEngagements manage, CancellationToken ct) =>
+            EngagementViewV3.From(await manage.ReadAsync(id, ct))).RequireEngagementsAccount().Produces<EngagementViewV3>().WithErrors();
         return endpoints;
     }
 

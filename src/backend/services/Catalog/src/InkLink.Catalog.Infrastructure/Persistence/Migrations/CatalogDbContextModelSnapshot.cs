@@ -88,6 +88,23 @@ namespace InkLink.Catalog.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InkLink.Catalog.Domain.Studio", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.HasKey("Id");
+                    b.ToTable("studios", "catalog");
+                });
+
+            modelBuilder.Entity("InkLink.Catalog.Domain.ArtistStudio", b =>
+                {
+                    b.Property<Guid>("StudioId").HasColumnType("uuid");
+                    b.Property<Guid>("ArtistId").HasColumnType("uuid");
+                    b.HasKey("StudioId", "ArtistId");
+                    b.HasIndex("ArtistId");
+                    b.ToTable("artist_studios", "catalog");
+                });
+
             modelBuilder.Entity("InkLink.Catalog.Domain.Artwork", b =>
                 {
                     b.Property<Guid>("Id")
@@ -136,6 +153,14 @@ namespace InkLink.Catalog.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_artwork_price", "\"ReferencePrice\" IS NULL OR \"ReferencePrice\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("InkLink.Catalog.Domain.ArtistStudio", b =>
+                {
+                    b.HasOne("InkLink.Catalog.Domain.Artist", null)
+                        .WithMany().HasForeignKey("ArtistId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.HasOne("InkLink.Catalog.Domain.Studio", null)
+                        .WithMany().HasForeignKey("StudioId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 });
 
             modelBuilder.Entity("InkLink.Catalog.Domain.Favorite", b =>

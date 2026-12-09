@@ -26,7 +26,7 @@ public sealed class FinanceApiTests(FinanceFixture f)
     private async Task<EngagementView> Engagement(string client = "alice", decimal amount = 450)
     {
         using var catalog = f.Base.Base.Catalog.CreateClient(); catalog.DefaultRequestHeaders.Authorization = new("Bearer", f.Base.Base.Token("bob"));
-        var published = await catalog.PutAsJsonAsync("/api/v1/artists/me", new { name = "Bob Finance", studio = "Studio", city = "São Paulo", biography = "Portfolio", styles = new[] { "Blackwork" }, startingPrice = 300 });
+        var published = await catalog.PutAsJsonAsync("/api/v2/artists/me", new { name = "Bob Finance", city = "São Paulo", biography = "Portfolio", styles = new[] { "Blackwork" }, startingPrice = 300 });
         Assert.True(published.StatusCode is HttpStatusCode.OK or HttpStatusCode.Created);
         var artist = (await published.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<Guid>();
         using var customer = f.Base.Base.Engagements.CreateClient(); customer.DefaultRequestHeaders.Authorization = new("Bearer", f.Base.Base.Token(client));

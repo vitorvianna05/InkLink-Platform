@@ -31,13 +31,14 @@ export function FavoriteButton({ artistId, artistName }: { artistId: string; art
 
 export function ArtistCardView({ artist }: { artist: ArtistCard }) {
   const location = useLocation();
+  const studios = artist.studios?.map((studio) => studio.name) ?? (artist.studio ? [artist.studio] : []);
   return (
     <article className="artist-card">
       <div className="card-title">
         <Avatar className="avatar light" name={artist.name} photoUrl={artist.photoThumbnailUrl} />
         <div>
           <h3>{artist.name}</h3>
-          <p className="muted">{artist.studio}</p>
+          <p className="muted">{studios.length ? studios.join(' · ') : 'Estúdios não informados'}</p>
         </div>
         <FavoriteButton artistId={artist.id} artistName={artist.name} />
       </div>

@@ -129,7 +129,7 @@ function Content({ perspective }: { perspective: Perspective }) {
         <p className="row">
           <span className={statusTone(data.state)}>{engagementStateLabel(data.state)}</span>
           <span>
-            {data.bodyRegion} · {data.approximateSizeCm} cm · {data.catalog.studio}, {data.catalog.city}
+            {data.bodyRegion} · {data.approximateSizeCm} cm · {[...(data.catalog.studios?.map((studio) => studio.name) ?? []), data.catalog.legacyStudio ?? data.catalog.studio].filter(Boolean).join(' · ')}, {data.catalog.city}
           </span>
         </p>
         <Counterpart engagement={data} perspective={perspective} />

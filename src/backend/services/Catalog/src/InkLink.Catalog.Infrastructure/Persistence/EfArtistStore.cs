@@ -24,7 +24,7 @@ internal sealed class EfArtistStore(CatalogDbContext database, TimeProvider time
                 database.Entry(artist).State = EntityState.Modified;
             }
             if (!created) await database.SearchTerms.Where(term => term.ArtistId == artist.Id).ExecuteDeleteAsync(cancellationToken);
-            SearchProjection.Update(database, artist);
+            await SearchProjection.UpdateAsync(database, artist, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
