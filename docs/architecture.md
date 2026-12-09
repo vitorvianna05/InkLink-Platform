@@ -172,7 +172,7 @@ Responsável pela cobrança da plataforma, conforme a [decisão 0022](decisions/
 - Não guarda dados de cartão nem dados bancários completos; a chave secreta do provedor existe somente neste serviço.
 - Não mantém lançamentos gerenciais (Gestão financeira) nem reservas (Agenda).
 
-O provedor fica atrás de portas neutras em Application (recebedor, cobrança e tradução de notificações). O adaptador Pagar.me fica em Infrastructure; um adaptador Stripe pode ser acrescentado sem alterar Domain, Application, contratos públicos ou eventos. Cada recebedor e cobrança registra o provedor de origem, o que permite a coexistência de dois adaptadores durante uma migração. Development e Testing usam um adaptador simulado.
+O provedor fica atrás de portas neutras em Application (recebedor, cobrança e tradução de notificações). O adaptador Pagar.me fica em Infrastructure; um adaptador Stripe pode ser acrescentado sem alterar Domain, Application, contratos públicos ou eventos. Cada recebedor e cobrança registra o provedor de origem, o que permite a coexistência de dois adaptadores durante uma migração. Development e Testing usam um adaptador simulado. Rotas, eventos e estados propostos estão nos [contratos de Pagamentos](contracts/p15-payments.md).
 
 ## 5. Organização interna dos serviços
 

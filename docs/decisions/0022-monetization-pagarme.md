@@ -21,6 +21,43 @@ O responsável escolheu a cobrança por transação com Pagar.me e pediu que a e
 - **Contexto responsável:** novo serviço Payments, o sétimo do backend.
 - **Portabilidade:** trocar o Pagar.me pelo Stripe não pode exigir mudanças no domínio, nos contratos públicos, nos eventos nem nos fluxos dos outros serviços.
 
+## Avaliação do Stripe e motivo da escolha
+
+Levantamento feito em 09/12/2026 na documentação pública dos dois provedores (ponto 10). Tarifas, prazos e disponibilidade mudam com frequência e devem ser confirmados com os provedores na contratação. "Não publicado" significa que a informação não aparece nas páginas oficiais consultadas.
+
+| Critério | Pagar.me (API v5) | Stripe no Brasil |
+| --- | --- | --- |
+| Divisão do pagamento | Split nativo por pagamento, em valor fixo ou percentual, com opções para atribuir tarifas, resto da divisão e chargeback a um recebedor. Disponível apenas para clientes PSP. | Cobrança com destino (`transfer_data`) e `application_fee_amount`; tarifas e chargeback ficam com a plataforma. |
+| Disponibilidade para plataforma brasileira | Produto local, com recebedores brasileiros. | Connect com contas conectadas brasileiras aparece como "disponível em prévia". Os tipos Standard, Express e Custom são legados; a recomendação atual é Accounts v2. |
+| Pix com divisão | Suportado. Validade configurável. | Suportado em cobranças com destino. Validade de 60 segundos a 14 dias. No extrato do cliente, o recebedor aparece como Ebanx. Limite padrão de cerca de US$ 3.000 por pagamento Pix. |
+| Tarifas | Não publicadas; sob consulta. | Publicadas: cartão nacional 3,99% + R$ 0,39 e Pix 1,19%; Connect com preços definidos pela plataforma: R$ 6 por conta ativa ao mês, mais 0,25% + R$ 0,67 por repasse. A página do Connect cita "a partir de 3,99% + R$ 0,50", o que diverge. |
+| Prazo de recebimento | Não publicado em D+X. Repasse ao recebedor diário, semanal ou mensal, e antecipação configurável no recebedor. | Cartão nacional em 30 dias e Pix em 2 dias; repasses diários. Antecipação por parceiro. |
+| Cadastro do recebedor | API de recebedores com dados de pessoa física ou jurídica e conta bancária; prova de vida por link hospedado que expira em 20 minutos. | Cadastro hospedado por Account Links; requisitos de verificação para contas brasileiras reforçados em 07/2026. |
+| Cartão e escopo PCI | Tokenização no navegador (`tokenizecard.js`, token de uso único válido por 60 segundos) ou checkout hospedado. Divisão dentro do checkout hospedado não confirmada. | Checkout e Elements com escopo SAQ A, segundo o próprio Stripe. |
+| Autenticidade das notificações | Mecanismo não documentado nas páginas da v5. Reenvio configurável. | Assinatura HMAC-SHA256 no cabeçalho `Stripe-Signature`; reenvios por até 3 dias. |
+| Idempotência | Cabeçalho `Idempotency-key` citado em artigo de 2023, ausente da referência v5; campo `code` próprio no pedido. | `Idempotency-Key` documentado em todas as criações; `metadata` para código próprio. |
+| Reembolso com divisão | Estorno total ou parcial documentado; reversão da divisão não documentada na v5. | `reverse_transfer` e `refund_application_fee` documentados. |
+| Ambiente de testes | Chaves de teste; o simulador de Pix não funciona com split. | Sandbox com Pix simulável. |
+
+**Motivo da escolha do Pagar.me:**
+
+- O Connect do Stripe para plataformas e contas brasileiras ainda está em prévia, e o modelo de contas está em transição para o Accounts v2.
+- O split do Pagar.me atende diretamente às escolhas aprovadas: taxa em valor fixo, tarifas e resto da divisão com a plataforma e chargeback atribuível a um recebedor definido.
+- No Stripe, o cartão nacional é recebido em 30 dias e a antecipação depende de parceiro; no Pagar.me, repasse e antecipação são configurados no próprio recebedor.
+- No Stripe, o Pix aparece com o nome Ebanx no extrato do cliente e tem limite padrão de cerca de US$ 3.000 por pagamento, o que pode não cobrir tatuagens de valor alto.
+
+**O que o Pagar.me precisa esclarecer na contratação (ponto 8):** enquadramento como PSP para usar o split; tarifas de Pix, cartão, repasse e antecipação; prazos de recebimento; mecanismo de autenticidade das notificações; suporte ao cabeçalho de idempotência na v5 e consulta de pedido pelo `code`; como o estorno reverte a divisão; limites de valor; e forma de testar Pix com split, já que o simulador não o suporta. Nesses pontos o Stripe é hoje melhor documentado, o que reforça manter a porta neutra para a migração.
+
+**Efeitos no desenho:**
+
+- Como a autenticidade das notificações do Pagar.me não está documentada, o corpo da notificação é tratado apenas como aviso: o estado aplicado sempre vem da reconsulta ao provedor (já previsto). A rota usa ainda o mecanismo que o Pagar.me indicar na contratação.
+- Sem idempotência documentada na v5, a proteção contra cobrança duplicada continua sendo o registro em `processing` com código próprio e a consulta antes de qualquer nova tentativa.
+- O token do cartão vale 60 segundos e uma única vez: o frontend o gera imediatamente antes de chamar a criação da cobrança.
+- O link de prova de vida expira em 20 minutos: a rota `verification-link` gera um novo sempre que necessário.
+- O Pagar.me permite transacionar com o recebedor ainda em cadastro, mas a proposta mantém a exigência de recebedor ativo para apresentar propostas.
+
+**Fontes:** [split](https://docs.pagar.me/reference/split-1), [criar pedido](https://docs.pagar.me/reference/criar-pedido-2), [Pix](https://docs.pagar.me/reference/pix-2), [tokenizecard](https://docs.pagar.me/docs/tokenizecard), [checkout](https://docs.pagar.me/docs/checkout-about), [recebedores](https://docs.pagar.me/docs/recebedores-2), [criar recebedor](https://docs.pagar.me/reference/criar-recebedor-1), [prova de vida](https://docs.pagar.me/page/api-v5-adição-do-fluxo-de-prova-de-vida), [webhooks](https://docs.pagar.me/docs/webhooks), [cancelar cobrança](https://docs.pagar.me/reference/cancelar-cobrança), [simulador Pix](https://docs.pagar.me/docs/simulador-pix), [antecipações](https://docs.pagar.me/docs/antecipações) e [preços](https://pagar.me/precos) do Pagar.me; [como o Connect funciona](https://docs.stripe.com/connect/how-connect-works), [tipos de conta](https://docs.stripe.com/connect/accounts), [cobranças com destino](https://docs.stripe.com/connect/destination-charges), [Pix](https://docs.stripe.com/payments/pix), [PCI](https://stripe.com/guides/pci-compliance), [preços](https://stripe.com/br/pricing), [preços do Connect](https://stripe.com/br/connect/pricing), [prazos no Brasil](https://support.stripe.com/questions/brazil-specific-payout-schedule-and-payment-availability?locale=pt-BR), [antecipação](https://support.stripe.com/questions/partner-based-brazil-anticipations?locale=pt-BR), [webhooks](https://docs.stripe.com/webhooks) e [idempotência](https://docs.stripe.com/api/idempotent_requests) do Stripe.
+
 ## Propostas a aprovar
 
 ### Serviço Payments
@@ -77,7 +114,7 @@ O aceite direto da [decisão 0009](0009-p04-engagements.md) é substituído por 
 
 | Conceito InkLink | Pagar.me | Stripe (referência para a migração) |
 | --- | --- | --- |
-| Recebedor do artista | Recebedor (recipient) | Conta conectada (Connect) |
+| Recebedor do artista | Recebedor (recipient) | Conta conectada do Connect (Accounts v2) |
 | Cobrança | Pedido com cobrança (order/charge) | PaymentIntent |
 | Taxa da plataforma | Regra de split com valor fixo para a InkLink | `application_fee_amount` em cobrança com destino (destination charge) |
 | Tarifas com a InkLink | Opção do split que atribui as tarifas ao recebedor da plataforma | Comportamento padrão das cobranças com destino |
@@ -85,7 +122,7 @@ O aceite direto da [decisão 0009](0009-p04-engagements.md) é substituído por 
 | Confirmação | Webhook | Webhook assinado |
 | Reembolso | Cancelamento ou estorno da cobrança | Refund com reversão da transferência e da taxa, conforme a política |
 
-A correspondência é uma referência de desenho. Disponibilidade de Connect, Pix e recursos no Brasil deve ser confirmada com o Stripe quando houver decisão de migrar.
+A correspondência é uma referência de desenho. Em 09/12/2026 o Connect para contas brasileiras estava em prévia (seção "Avaliação do Stripe e motivo da escolha"); disponibilidade, Pix e recursos devem ser confirmados com o Stripe quando houver decisão de migrar.
 
 ### Segurança e privacidade
 
@@ -93,6 +130,40 @@ A correspondência é uma referência de desenho. Disponibilidade de Connect, Pi
 - O InkLink não guarda dados de cartão; no máximo, bandeira e quatro últimos dígitos informados pelo provedor, para exibição.
 - Logs não registram tokens de cartão, chaves, dados bancários nem documentos completos.
 - O cliente consulta apenas as próprias cobranças. O artista consulta as cobranças dos seus atendimentos (valor total, taxa, parte do artista e situação), sem dados de pagamento do cliente.
+
+### Contratos
+
+Rotas públicas e técnicas, credenciais, estados, eventos e mudanças em contratos existentes estão em [contracts/p15-payments.md](../contracts/p15-payments.md), proposto junto com esta decisão (ponto 13).
+
+### Estados e falhas da cobrança
+
+- Estados internos, com as transições da tabela dos contratos: `processing` (resposta do provedor ainda não recebida ou desconhecida), `pending`, `paid`, `refused`, `expired`, `canceled`, `failed` (erro definitivo ao criar; nada cobrado), `refunded` e `disputed`. Uma transição nunca volta a um estado anterior.
+- Validade: Pix por 30 minutos; cartão pendente de autenticação por 15 minutos.
+- A cobrança é gravada em `processing`, com seu código próprio, antes da chamada ao provedor. Assim, uma falha no meio do caminho sempre deixa um registro a reconciliar.
+- **Erro definitivo do provedor** (dados rejeitados, recebedor bloqueado): a cobrança vai a `failed`, Payments libera a reserva da proposta em Engagements de forma síncrona e publica `payments.charge-failed.v1`, que garante a liberação se a chamada síncrona falhar.
+- **Resultado desconhecido** (tempo esgotado ou conexão interrompida depois do envio): a cobrança fica em `processing` e a proposta continua reservada. Payments consulta o provedor pelo código próprio antes de qualquer nova tentativa; só cria outra cobrança no provedor se a consulta confirmar que a primeira não existe. O cliente recebe a cobrança em `processing` e acompanha a situação.
+- **Provedor indisponível antes do envio:** 503 `payments.provider_unavailable`, cobrança em `failed` e proposta liberada.
+- **Engagements ou Identity indisponíveis:** 503 sem cobrança no provedor.
+- **Pagamento confirmado para cobrança já encerrada como falha** (por exemplo, uma cobrança que o provedor só registrou depois de a reconciliação considerá-la inexistente): Payments mantém o estado terminal, reembolsa integralmente o valor e registra o caso para diagnóstico, sem publicar `payments.charge-paid.v1`.
+
+### Reconciliação
+
+- **Rotina periódica no Payments, a cada 5 minutos:**
+  - cobranças em `processing` há mais de 2 minutos são consultadas no provedor pelo código próprio; sem registro no provedor depois de 15 minutos, vão a `failed` e liberam a proposta;
+  - cobranças em `pending` com validade vencida há mais de 2 minutos são consultadas e levadas ao estado informado pelo provedor;
+  - o resultado é aplicado pelo mesmo caso de uso idempotente das notificações, com o mesmo controle de transições.
+- **Proposta presa em `PaymentPending`:** com a rotina acima, toda cobrança chega a um estado terminal. Como proteção extra, Engagements lista em diagnóstico as propostas reservadas há mais de 1 hora, e a Outbox de Payments mantém a quarentena e o reprocessamento individual já usados nos demais serviços.
+- **Relatório diário de divergências:** compara as cobranças do dia no Payments com a listagem do provedor (estado e valores, inclusive taxa e parte do artista) e registra divergências para a operação (ponto 19).
+- **Repasses:** os pagamentos e transferências ao artista informados pelo provedor são conferidos com a soma de `artistShare` das cobranças pagas. O cronograma esperado depende do ponto 3.
+
+### Papel da InkLink na venda
+
+- **Proposta:** a InkLink atua como intermediária. O artista é o prestador do serviço de tatuagem e define o preço na proposta; a InkLink oferece a plataforma e cobra a taxa de 10% pela intermediação. O split envia a parte do artista diretamente ao recebedor dele, e a InkLink não recebe nem repassa o valor do serviço.
+- **Consequências da proposta:**
+  - **Fiscal (ponto 5):** a InkLink emite nota sobre a sua taxa; a nota do serviço de tatuagem é responsabilidade do artista.
+  - **Contestação (ponto 2):** a InkLink responde perante o provedor, por ser a titular da cobrança, e a recuperação junto ao artista fica regulada nos termos de uso.
+  - **Termos de uso (ponto 6):** descrevem a InkLink como intermediária, o artista como prestador e a taxa cobrada.
+- **Limite:** mesmo como intermediária, a extensão da responsabilidade da InkLink perante o consumidor deve ser confirmada com assessoria jurídica antes da publicação em produção.
 
 ## Pontos em aberto
 
@@ -107,27 +178,16 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
 5. **Fiscal:** emissão de nota sobre a taxa da InkLink e responsabilidades fiscais do artista, com assessoria contábil.
 6. **Termos de uso:** incluir taxa, momento do pagamento, reembolso e contestação no texto definitivo, hoje provisório (decisão 0020).
 7. **Antifraude e autenticação do cartão (3DS):** recursos do Pagar.me a usar.
-8. **Contratação:** conta empresarial no Pagar.me com split habilitado, recebedor da plataforma e tarifas negociadas.
+8. **Contratação:** conta empresarial no Pagar.me com split habilitado (o split exige enquadramento como PSP), recebedor da plataforma e tarifas negociadas, além dos esclarecimentos listados na seção "Avaliação do Stripe e motivo da escolha".
 9. **Aplicativos:** confirmar nas regras da App Store e do Google Play que o pagamento de serviço presencial pode usar o provedor próprio, sem compra integrada da loja, antes de P12 e P13.
 
 ### Exigidos pela issue #5 (impedem concluir a T10.27)
 
-10. **Avaliação do Stripe e motivo da escolha:** a issue pede que o Stripe seja avaliado como provedor, e `tasks.md` exige registrar alternativas e motivos. Falta comparar Pagar.me e Stripe em tarifas de Pix e cartão, prazo de recebimento, disponibilidade do Stripe Connect e do Pix para uma plataforma brasileira, cadastro e verificação do artista, contrato e suporte, e registrar por que o Pagar.me foi escolhido. Os valores devem ser confirmados com os provedores na data da avaliação.
-11. **Reconciliação:** a reconsulta a cada notificação não cobre notificações perdidas. Proposta inicial:
-    - rotina periódica no Payments que reconsulta no provedor as cobranças pendentes há mais de alguns minutos e aplica o resultado pelo mesmo caminho idempotente das notificações;
-    - proteção contra proposta presa em `PaymentPending`: vencida a validade da cobrança sem confirmação, Payments consulta o provedor e publica a falha ou o pagamento;
-    - relatório diário de divergências entre Payments e provedor, e conferência dos repasses aos artistas com os extratos do provedor.
-12. **Estados e falhas da cobrança:** a decisão não enumera os estados nem as compensações. Proposta inicial:
-    - estados internos: criada, pendente, paga, recusada, expirada, reembolsada e contestada, com as transições permitidas definidas no domínio;
-    - erro definitivo do provedor ao criar a cobrança: Payments libera a proposta reservada em Engagements, que volta a `Pending`;
-    - resultado desconhecido (tempo esgotado): Payments consulta o provedor pelo código próprio da cobrança antes de qualquer nova tentativa, sem criar uma segunda cobrança;
-    - provedor indisponível: 503 ao cliente, sem cobrança criada e com a proposta liberada.
-13. **Contratos:** os eventos e os contratos internos foram apenas nomeados. Falta registrar em `docs/contracts/`, seguindo a [decisão 0005](0005-api-conventions.md):
-    - campos e versão de `payments.charge-paid.v1` e `payments.charge-failed.v1`, e o eventual evento de reembolso;
-    - rota, credencial técnica (cliente e escopos do Payments, no padrão de `inklink-engagements`) e erros da reserva da proposta em Engagements e da consulta da situação do recebedor em Payments;
-    - rotas públicas do Payments, códigos de erro e a nova versão da rota de aceite em Engagements;
-    - o mecanismo concreto de autenticação das notificações do Pagar.me.
-14. **Papel da InkLink na venda:** a issue pede que a decisão distinga a cobrança da plataforma do pagamento do serviço ao tatuador. Falta definir se a InkLink é intermediária (o artista vende a tatuagem e a InkLink cobra a taxa) ou vendedora do serviço. Isso determina a responsabilidade perante o consumidor, a emissão de notas (ponto 5) e quem responde por contestações (ponto 2). Proposta inicial: intermediária, com o artista como prestador do serviço.
+10. **Avaliação do Stripe e motivo da escolha:** registrada na seção "Avaliação do Stripe e motivo da escolha", com levantamento de 09/12/2026; aguarda aprovação. Os valores devem ser confirmados com os provedores na contratação.
+11. **Reconciliação:** detalhada na seção "Reconciliação" das propostas; aguarda aprovação.
+12. **Estados e falhas da cobrança:** detalhados na seção "Estados e falhas da cobrança" das propostas e na tabela de estados dos [contratos](../contracts/p15-payments.md); aguardam aprovação.
+13. **Contratos:** registrados em [contracts/p15-payments.md](../contracts/p15-payments.md); aguardam aprovação. O mecanismo de autenticação das notificações do Pagar.me depende da avaliação do ponto 10.
+14. **Papel da InkLink na venda:** proposta na seção "Papel da InkLink na venda": intermediária, com o artista como prestador do serviço. Aguarda aprovação e a confirmação jurídica indicada na própria seção.
 
 ### Efeitos em fluxos já implementados (antes da T15.03)
 
@@ -143,9 +203,9 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
     - **cartão digitado na página da InkLink** com o script de tokenização do Pagar.me, que torna a página de pagamento sujeita aos requisitos do PCI DSS 4.0 sobre controle e integridade dos scripts carregados;
     - **checkout ou campos hospedados pelo provedor**, que reduzem esse escopo.
 
-    Em qualquer caso, a publicação do website precisa de uma política de segurança de conteúdo (CSP), que o `Caddyfile` atual não define.
+    No Pagar.me, a tokenização na própria página usa o `tokenizecard.js`, e o checkout hospedado existe, mas não foi confirmado se aceita split. Em qualquer caso, a publicação do website precisa de uma política de segurança de conteúdo (CSP), que o `Caddyfile` atual não define.
 21. **Dados pessoais (LGPD) e retenção:** falta definir a finalidade e o prazo de guarda do CPF ou CNPJ do artista e dos registros de cobrança (inclusive prazos fiscais), e o que acontece com o histórico de pagamentos quando uma conta é excluída.
-22. **Valores mínimo e máximo:** a proposta aceita até R$ 9.999.999,99, mas o provedor tem limites próprios para Pix e cartão. Não há valor mínimo: 10% de R$ 0,04 arredonda para R$ 0,00. Falta definir os limites da cobrança e, se necessário, ajustar o limite da proposta.
+22. **Valores mínimo e máximo:** a proposta aceita até R$ 9.999.999,99, mas o provedor tem limites próprios: o Pagar.me não os publica, e o Stripe aceita a partir de R$ 0,50, com Pix limitado por padrão a cerca de US$ 3.000 por pagamento. Não há valor mínimo: 10% de R$ 0,04 arredonda para R$ 0,00. Falta definir os limites da cobrança e, se necessário, ajustar o limite da proposta.
 
 ## Consequências
 
@@ -161,6 +221,7 @@ Devem ser decididos antes das tarefas que dependem deles. Os pontos 1–9 vieram
 
 - [Requisitos](../requirements.md): RF10, RF17, RF25 e RF26; RNF04 e RNF08.
 - [Arquitetura](../architecture.md): seções 4.3, 4.6, 4.8 e 8.7.
+- [Contratos de Pagamentos — P15](../contracts/p15-payments.md).
 - [Decisão 0005 — Convenções das APIs](0005-api-conventions.md).
 - [Decisão 0009 — Atendimentos, propostas e aceite](0009-p04-engagements.md).
 - [Decisão 0010 — Mensageria e conversas de P05](0010-p05-messaging.md).
