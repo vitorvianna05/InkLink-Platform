@@ -9,12 +9,12 @@ internal sealed class EfStudioAdministrationStore(CatalogDbContext database) : I
     public async Task<IReadOnlyList<StudioDetails>> ListAsync(CancellationToken ct)
     {
         var studios = await database.Studios.AsNoTracking().OrderBy(s => s.Name).ThenBy(s => s.Id).ToListAsync(ct);
-        var links = await database.ArtistStudios.AsNoTracking().ToListAsync(ct);
-        return studios.Select(s => new StudioDetails(s.Id, s.Name, links.Where(l => l.StudioId == s.Id).Select(l => l.ArtistId).Order().ToArray())).ToArray();
+        var artists = await LinkedArtistsAsync(null, ct);
+        return studios.Select(s => Details(s.Id, s.Name, artists[s.Id])).ToArray();
     }
     public async Task<StudioDetails> CreateAsync(Studio studio, CancellationToken ct)
     {
-        database.Studios.Add(studio); await database.SaveChangesAsync(ct); return new(studio.Id, studio.Name, []);
+        database.Studios.Add(studio); await database.SaveChangesAsync(ct); return Details(studio.Id, studio.Name, []);
     }
     public async Task<StudioDetails?> RenameAsync(Guid id, string name, CancellationToken ct)
     {
@@ -23,8 +23,7 @@ internal sealed class EfStudioAdministrationStore(CatalogDbContext database) : I
         studio.Rename(name);
         await using var tx = await database.Database.BeginTransactionAsync(ct);
         await database.SaveChangesAsync(ct); await RefreshStudioTermsAsync(id, ct); await tx.CommitAsync(ct);
-        var ids = await database.ArtistStudios.AsNoTracking().Where(l => l.StudioId == id).Select(l => l.ArtistId).Order().ToArrayAsync(ct);
-        return new(studio.Id, studio.Name, ids);
+        return Details(studio.Id, studio.Name, (await LinkedArtistsAsync(id, ct))[id]);
     }
     public async Task<bool> AssociateAsync(Guid studioId, Guid artistId, CancellationToken ct)
     {
@@ -41,6 +40,20 @@ internal sealed class EfStudioAdministrationStore(CatalogDbContext database) : I
         await using var tx = await database.Database.BeginTransactionAsync(ct);
         database.ArtistStudios.Remove(link); await database.SaveChangesAsync(ct);
         await RefreshArtistStudioTermsAsync(artistId, ct); await tx.CommitAsync(ct); return true;
+    }
+    private async Task<ILookup<Guid, StudioArtist>> LinkedArtistsAsync(Guid? studioId, CancellationToken ct)
+    {
+        var rows = await (from link in database.ArtistStudios.AsNoTracking()
+                          join artist in database.Artists.AsNoTracking() on link.ArtistId equals artist.Id
+                          where studioId == null || link.StudioId == studioId
+                          orderby artist.Name, artist.Id
+                          select new { link.StudioId, artist.Id, artist.Name }).ToListAsync(ct);
+        return rows.ToLookup(row => row.StudioId, row => new StudioArtist(row.Id, row.Name));
+    }
+    private static StudioDetails Details(Guid id, string name, IEnumerable<StudioArtist> artists)
+    {
+        var linked = artists.ToArray();
+        return new(id, name, linked.Select(a => a.Id).Order().ToArray(), linked);
     }
     private async Task RefreshStudioTermsAsync(Guid id, CancellationToken ct)
     {

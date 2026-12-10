@@ -5,8 +5,9 @@ import { expect, type Page } from '@playwright/test';
 // Dados e contas sintéticos da P09, lidos apenas dos artefatos ignorados do ambiente isolado.
 const root = fileURLToPath(new URL('../../../../artifacts/integration/', import.meta.url));
 export const smoke = JSON.parse(readFileSync(`${root}/smoke.json`, 'utf8')) as {
-  users: Record<'client' | 'artist' | 'other', string>; engagement: string; newConversation: string; oldConversation: string;
+  users: Record<'client' | 'artist' | 'other' | 'admin', string>; engagement: string; newConversation: string; oldConversation: string;
 };
+if (!smoke.users.admin) throw new Error('Run Test-Integration.ps1 again: smoke.json predates the synthetic Admin account (P14).');
 const password = readFileSync(`${root}/.env`, 'utf8').split(/\r?\n/).find((line) => line.startsWith('INTEGRATION_USER_PASSWORD='))?.split('=')[1];
 if (!password) throw new Error('Run the P09 synthetic smoke before the browser integration checks.');
 

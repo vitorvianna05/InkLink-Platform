@@ -83,10 +83,14 @@ public sealed class StudioAdministrationTests(CatalogFixture fixture)
         Assert.Equal(2, listed.Count);
         Assert.Equal(new[] { alice, bob }.Order(), ArtistIds(listed, first));
         Assert.Equal(new[] { alice }, ArtistIds(listed, second));
+        // O painel mostra o nome público de cada vínculo, em ordem alfabética, sem consultar o perfil.
+        Assert.Equal(new[] { (bob, "Camila Azevedo"), (alice, "Rafael Moura") }, Artists(listed, first));
 
         var renamed = await http.PutAsJsonAsync($"{Studios}/{second}", new { name = " Ateliê Zona Sul " });
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-        Assert.Equal("Ateliê Zona Sul", (await renamed.Content.ReadFromJsonAsync<JsonObject>())!["name"]!.GetValue<string>());
+        var renamedBody = (await renamed.Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.Equal("Ateliê Zona Sul", renamedBody["name"]!.GetValue<string>());
+        Assert.Equal(new[] { (alice, "Rafael Moura") }, Artists(new JsonArray(renamedBody.DeepClone()), second));
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Studios}/{first}/artists/{bob}")).StatusCode);
         Assert.Equal(new[] { alice }, ArtistIds((await http.GetFromJsonAsync<JsonArray>(Studios))!, first));
     }
@@ -192,11 +196,16 @@ public sealed class StudioAdministrationTests(CatalogFixture fixture)
         var id = body["id"]!.GetValue<Guid>();
         Assert.Equal($"{Studios}/{id}", response.Headers.Location!.OriginalString);
         Assert.Empty(body["artistIds"]!.AsArray());
+        Assert.Empty(body["artists"]!.AsArray());
         return id;
     }
 
     private static Guid[] ArtistIds(JsonArray studios, Guid studioId) =>
         studios.Single(studio => studio!["id"]!.GetValue<Guid>() == studioId)!["artistIds"]!.AsArray().Select(id => id!.GetValue<Guid>()).ToArray();
+
+    private static (Guid Id, string Name)[] Artists(JsonArray studios, Guid studioId) =>
+        studios.Single(studio => studio!["id"]!.GetValue<Guid>() == studioId)!["artists"]!.AsArray()
+            .Select(artist => (artist!["id"]!.GetValue<Guid>(), artist["name"]!.GetValue<string>())).ToArray();
 
     private static IEnumerable<string> StudioNames(JsonObject artist) =>
         artist["studios"]!.AsArray().Select(studio => studio!["name"]!.GetValue<string>());

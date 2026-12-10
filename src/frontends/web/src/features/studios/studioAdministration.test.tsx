@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,7 @@ describe('administração de estúdios', () => {
       http.post('/api/v2/admin/studios', async ({ request }) => {
         const body = await request.json() as { name: string };
         expect(body.name).toBe('Estúdio Central');
-        return HttpResponse.json({ id: 's1', name: body.name, artistIds: [] }, { status: 201 });
+        return HttpResponse.json({ id: 's1', name: body.name, artistIds: [], artists: [] }, { status: 201 });
       }),
     );
     const user = userEvent.setup();
@@ -53,7 +53,7 @@ describe('administração de estúdios', () => {
       return new HttpResponse(null, { status: 204 });
     };
     server.use(
-      http.get('/api/v2/admin/studios', () => HttpResponse.json([{ id: 's1', name: 'Moura Tattoo', artistIds: ['a2'] }])),
+      http.get('/api/v2/admin/studios', () => HttpResponse.json([{ id: 's1', name: 'Moura Tattoo', artistIds: ['a2'], artists: [{ id: 'a2', name: 'Camila Azevedo' }] }])),
       http.get('/api/v2/artists/search', () => HttpResponse.json(page([
         { id: 'a1', name: 'Rafael Moura', studios: [], city: 'São Paulo', styles: [], startingPrice: 450 },
         { id: 'a2', name: 'Camila Azevedo', studios: [], city: 'São Paulo', styles: [], startingPrice: 350 },
@@ -70,18 +70,42 @@ describe('administração de estúdios', () => {
     const nameInput = await screen.findByLabelText('Nome do estúdio');
     await user.clear(nameInput);
     await user.type(nameInput, 'Moura Tattoo Studio');
-    await user.click(screen.getByRole('button', { name: 'Renomear' }));
+    await user.click(screen.getByRole('button', { name: 'Renomear Moura Tattoo' }));
+    // O vínculo mostra o nome público com link ao perfil, não o identificador.
+    expect(screen.getByRole('link', { name: 'Camila Azevedo' })).toHaveAttribute('href', '/artistas/a2');
+    expect(screen.queryByText('a2')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Buscar artista para associar'), 'ra');
     expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
     // Artista já vinculado não é oferecido de novo.
-    expect(screen.queryByText('Camila Azevedo')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Associar' }));
-    await user.click(screen.getByRole('button', { name: 'Remover vínculo' }));
+    expect(screen.queryByRole('button', { name: /^Associar Camila Azevedo/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Associar Rafael Moura a Moura Tattoo' }));
+    await user.click(screen.getByRole('button', { name: 'Remover vínculo de Camila Azevedo com Moura Tattoo' }));
     await waitFor(() => expect(calls).toEqual([
       'PUT /api/v2/admin/studios/s1 csrf-token',
       'PUT /api/v2/admin/studios/s1/artists/a1 csrf-token',
       'DELETE /api/v2/admin/studios/s1/artists/a2 csrf-token',
     ]));
+  });
+
+  it('mantém a busca de artista separada em cada estúdio', async () => {
+    signedIn({ ...client, roles: ['Client', 'Admin'] });
+    server.use(
+      http.get('/api/v2/admin/studios', () => HttpResponse.json([
+        { id: 's1', name: 'Moura Tattoo', artistIds: [], artists: [] },
+        { id: 's2', name: 'Ateliê Linha Fina', artistIds: [], artists: [] },
+      ])),
+      http.get('/api/v2/artists/search', () => HttpResponse.json(page([
+        { id: 'a1', name: 'Rafael Moura', studios: [], city: 'São Paulo', styles: [], startingPrice: 450 },
+      ]))),
+    );
+    const user = userEvent.setup();
+    renderApp('/admin/estudios');
+    const first = await screen.findByRole('article', { name: 'Moura Tattoo' });
+    const second = screen.getByRole('article', { name: 'Ateliê Linha Fina' });
+    await user.type(within(first).getByLabelText('Buscar artista para associar'), 'rafa');
+    expect(await within(first).findByRole('button', { name: 'Associar Rafael Moura a Moura Tattoo' })).toBeInTheDocument();
+    expect(within(second).getByLabelText('Buscar artista para associar')).toHaveValue('');
+    expect(within(second).queryByRole('button', { name: /^Associar/ })).not.toBeInTheDocument();
   });
 
   it('informa a recusa do serviço sem perder o painel', async () => {

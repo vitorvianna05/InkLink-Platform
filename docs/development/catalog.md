@@ -47,7 +47,7 @@ Cards, perfis, favoritos e pesquisa retornam `studios: [{ id, name }]`. A busca 
 | GET `/api/v2/artists` e `/search`, `/suggestions` | Catálogo público com estúdios associados. |
 | GET `/api/v2/artists/{id}` | Perfil público com lista de estúdios. |
 | GET `/api/v2/favorites` | Favoritos do cliente com apresentação v2. |
-| GET `/api/v2/admin/studios` | Lista de estúdios e IDs dos artistas associados; exige Admin confirmado pela Identity. |
+| GET `/api/v2/admin/studios` | Lista de estúdios com `artistIds` e `artists: [{ id, name }]` (nome público atual, em ordem alfabética); exige Admin confirmado pela Identity. Criação e renomeação devolvem o mesmo formato. `artists` foi acrescentado sem remover `artistIds`. |
 | POST `/api/v2/admin/studios` | Cria um estúdio público; exige Admin. Corpo `{ "name": "Estúdio Central" }`. |
 | PUT `/api/v2/admin/studios/{studioId}` | Renomeia sem consolidar nomes homônimos; exige Admin. |
 | PUT `/api/v2/admin/studios/{studioId}/artists/{artistId}` | Associa um perfil público de artista; repetição é idempotente. |

@@ -55,7 +55,7 @@ function Verify-PreservedData {param($Data)
     $null=Invoke-Api other Get ('/api/v1/payments/charges/'+$Data.charge) -Expected @(404)
 }
 New-Item -ItemType Directory -Force -Path "$IntegrationRoot/contracts"|Out-Null
-$prefixes=@{identity=@('/api/v1/profiles','/api/v1/registration');catalog=@('/api/v1/artists','/api/v1/favorites','/api/v2/artists');engagements=@('/api/v2/engagements');messaging=@('/api/v1/conversations');scheduling=@('/api/v1/scheduling');finance=@('/api/v1/finance');payments=@('/api/v1/payments')}
+$prefixes=@{identity=@('/api/v1/profiles','/api/v1/registration');catalog=@('/api/v1/artists','/api/v1/favorites','/api/v2/artists','/api/v2/favorites','/api/v2/admin/studios');engagements=@('/api/v2/engagements','/api/v3/engagements');messaging=@('/api/v1/conversations');scheduling=@('/api/v1/scheduling');finance=@('/api/v1/finance');payments=@('/api/v1/payments')}
 foreach($service in $prefixes.Keys){
     $doc=Invoke-RestMethod "https://localhost:5291/swagger/documents/$service.json" -TimeoutSec 15
     Check ($doc.servers[0].url -eq '/') "$service OpenAPI uses Gateway origin"
@@ -71,15 +71,17 @@ if($VerifyOnly){
 }
 $admin=Invoke-RestMethod 'https://localhost:5289/realms/master/protocol/openid-connect/token' -Method Post -TimeoutSec 60 -ContentType 'application/x-www-form-urlencoded' -Body @{grant_type='password';client_id='admin-cli';username='admin';password=$secrets.KEYCLOAK_ADMIN_PASSWORD}
 $adminHeaders=@{Authorization='Bearer '+$admin.access_token};$adminUntil=[DateTimeOffset]::UtcNow.AddSeconds($admin.expires_in);$ids=@{};$run=[Guid]::NewGuid().ToString('N').Substring(0,10)
-foreach($actor in 'client','artist','other'){
+foreach($actor in 'client','artist','other','admin'){
     if($adminUntil -le [DateTimeOffset]::UtcNow.AddSeconds(20)){
         $admin=Invoke-RestMethod 'https://localhost:5289/realms/master/protocol/openid-connect/token' -Method Post -TimeoutSec 60 -ContentType 'application/x-www-form-urlencoded' -Body @{grant_type='password';client_id='admin-cli';username='admin';password=$secrets.KEYCLOAK_ADMIN_PASSWORD}
         $adminHeaders=@{Authorization='Bearer '+$admin.access_token};$adminUntil=[DateTimeOffset]::UtcNow.AddSeconds($admin.expires_in)
     }
-    $username="p09-$run-$actor";$script:Users[$actor]=$username
-    $body=@{username=$username;enabled=$true;emailVerified=$true;email=($username+'@example.test');firstName=$actor;lastName='Integration';credentials=@(@{type='password';value=$secrets.INTEGRATION_USER_PASSWORD;temporary=$false})}|ConvertTo-Json -Depth 10
+    # O realm usa o e-mail como nome de usuário (registrationEmailAsUsername, decisão 0020).
+    $username="p09-$run-$actor@example.test";$script:Users[$actor]=$username
+    $body=@{username=$username;enabled=$true;emailVerified=$true;email=$username;firstName=$actor;lastName='Integration';credentials=@(@{type='password';value=$secrets.INTEGRATION_USER_PASSWORD;temporary=$false})}|ConvertTo-Json -Depth 10
     $null=Invoke-WebRequest 'https://localhost:5289/admin/realms/inklink/users' -Method Post -Headers $adminHeaders -ContentType 'application/json' -Body $body -TimeoutSec 15
-    $user=Invoke-RestMethod ('https://localhost:5289/admin/realms/inklink/users?exact=true&username='+$username) -Headers $adminHeaders -TimeoutSec 15
+    $user=Invoke-RestMethod ('https://localhost:5289/admin/realms/inklink/users?exact=true&username='+[uri]::EscapeDataString($username)) -Headers $adminHeaders -TimeoutSec 15
+    if(@($user).Count -ne 1){throw "Synthetic $actor account was not found after creation."}
     $ids[$actor]=$user[0].id
     $null=Invoke-Api $actor Get '/api/v1/profiles/me'
 }
@@ -87,7 +89,18 @@ Write-Host 'Synthetic accounts provisioned and linked.'
 $owner=@{IdentityDatabase__ConnectionString=('Host=127.0.0.1;Port=55329;Database=inklink_identity;Username=inklink_identity_owner;Password='+$secrets.IDENTITY_OWNER_PASSWORD)}
 $adminDll="$IntegrationRepo/src/backend/services/Identity/tools/InkLink.Identity.Admin/bin/Release/net10.0/InkLink.Identity.Admin.dll"
 $null=Start-IntegrationDotnet -Arguments @($adminDll,'grant-artist','https://localhost:5289/realms/inklink',$ids.artist) -Environment $owner -Log "$IntegrationRoot/activate-artist.log" -Wait
-$artist=Invoke-Api artist Put '/api/v1/artists/me' @{name="Artista $run";studio='Integração';city='São Paulo';biography='Dados sintéticos P09';styles=@('Blackwork');startingPrice=300} @(200,201)
+# Admin (decisão 0021): concedido somente pela ferramenta operacional, cumulativo a Client.
+$null=Start-IntegrationDotnet -Arguments @($adminDll,'grant-admin','https://localhost:5289/realms/inklink',$ids.admin) -Environment $owner -Log "$IntegrationRoot/activate-admin.log" -Wait
+Check ((Invoke-Api admin Get '/api/v1/profiles/me').roles -contains 'Admin') 'Admin role is granted by the operational tool'
+Check (!((Invoke-Api artist Get '/api/v1/profiles/me').roles -contains 'Admin')) 'Artist does not receive Admin'
+# A escrita v1 do perfil foi retirada na P14 (410); o artista publica pelo v2, sem campo de estúdio.
+$null=Invoke-Api artist Put '/api/v1/artists/me' @{name="Artista $run";studio='Integração';city='São Paulo';biography='Dados sintéticos P09';styles=@('Blackwork');startingPrice=300} @(410)
+$artist=Invoke-Api artist Put '/api/v2/artists/me' @{name="Artista $run";city='São Paulo';biography='Dados sintéticos P09';styles=@('Blackwork');startingPrice=300} @(200,201)
+$null=Invoke-Api artist Get '/api/v2/admin/studios' -Expected @(403)
+$studio=Invoke-Api admin Post '/api/v2/admin/studios' @{name="Integração $run"} @(201)
+$null=Invoke-Api admin Put ('/api/v2/admin/studios/'+$studio.id+'/artists/'+$artist.id) -Expected @(204)
+$public=Invoke-Api '' Get ('/api/v2/artists/'+$artist.id)
+Check (@($public.studios|Where-Object id -eq $studio.id).Count -eq 1) 'Admin association appears in the public v2 profile'
 # Obras por upload (decisão 0018): imagem sintética versionada, enviada como multipart à API v2.
 $syntheticImage=Get-Item -LiteralPath "$PSScriptRoot/assets/synthetic-artwork.png"
 $flash=Invoke-Api artist Post '/api/v2/artists/me/flashes' -Expected @(201) -Form @{title='Flash de integração';alternativeText='Desenho sintético';style='Blackwork';referencePrice='450';image=$syntheticImage}
@@ -100,7 +113,7 @@ $favorites=Invoke-Api client Get '/api/v1/favorites'
 Check ($favorites.items.Count -eq 1) 'Favorite is persisted'
 $null=Invoke-Api '' Get '/api/v1/finance/dashboard' -Expected @(401)
 # Recebedor do artista (decisão 0022): sem recebedor ativo não há proposta nem cobrança.
-$recipient=@{documentType='cpf';document='529.982.247-25';name="Artista $run";email=($script:Users.artist+'@example.test');phone='(11) 98765-4321';birthdate='1990-05-10';monthlyIncome=5000;occupation='Tatuador';address=@{street='Rua Sintética';number='100';neighborhood='Centro';city='São Paulo';state='SP';zipCode='01001-000'};bankAccount=@{holderName="Artista $run";bank='341';branch='1234';account='123456';accountDigit='7';type='checking'}}
+$recipient=@{documentType='cpf';document='529.982.247-25';name="Artista $run";email=$script:Users.artist;phone='(11) 98765-4321';birthdate='1990-05-10';monthlyIncome=5000;occupation='Tatuador';address=@{street='Rua Sintética';number='100';neighborhood='Centro';city='São Paulo';state='SP';zipCode='01001-000'};bankAccount=@{holderName="Artista $run";bank='341';branch='1234';account='123456';accountDigit='7';type='checking'}}
 $registered=Invoke-Api artist Post '/api/v1/payments/recipients/me' $recipient @(201)
 Check ($registered.canReceive -and $registered.status -eq 'active') 'Artist recipient is active in the simulated provider'
 $null=Invoke-Api client Get '/api/v1/payments/recipients/me' -Expected @(403)

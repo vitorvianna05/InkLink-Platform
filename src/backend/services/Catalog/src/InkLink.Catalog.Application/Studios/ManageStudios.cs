@@ -5,7 +5,9 @@ using InkLink.Catalog.Domain;
 namespace InkLink.Catalog.Application.Studios;
 
 public sealed record StudioInput(string? Name);
-public sealed record StudioDetails(Guid Id, string Name, IReadOnlyList<Guid> ArtistIds);
+public sealed record StudioArtist(Guid Id, string Name);
+/// <summary>ArtistIds é mantido por compatibilidade; Artists acrescenta o nome para o painel Admin.</summary>
+public sealed record StudioDetails(Guid Id, string Name, IReadOnlyList<Guid> ArtistIds, IReadOnlyList<StudioArtist> Artists);
 public interface IStudioAdministrationStore
 {
     Task<IReadOnlyList<StudioDetails>> ListAsync(CancellationToken cancellationToken);

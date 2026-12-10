@@ -39,7 +39,7 @@ Start verifica se a porta está livre antes de iniciar e só aceita o health che
 
 ## Dados sintéticos e verificação
 
-Test-Integration cria três usuários administrativos com sufixo por execução no realm isolado, vincula perfis e concede Artist pela ferramenta administrativa. O cliente de password grant existe exclusivamente nesse realm gerado para automação; clientes reais permanecem Code/PKCE. O roteiro autentica as duas funções e um terceiro sem autorização, publica portfólio/flash, pesquisa, favorita e solicita atendimento via Gateway.
+Test-Integration cria quatro usuários administrativos com sufixo por execução no realm isolado, vincula perfis e concede Artist e Admin pela ferramenta administrativa (`grant-artist` e `grant-admin`). O cliente de password grant existe exclusivamente nesse realm gerado para automação; clientes reais permanecem Code/PKCE. O roteiro autentica as duas funções, um terceiro sem autorização e a conta Admin; publica o perfil pelo Catalog v2 (a escrita v1 responde 410), portfólio e flash; associa o artista a um estúdio pela API administrativa (decisão 0021); pesquisa, favorita e solicita atendimento via Gateway.
 
 Interrompe exclusivamente RabbitMQ da integração e verifica Outbox pendente sem ler payload privado. Ao retomar, aguarda conversa, envia pelas duas identidades, verifica acesso negado, encerra e mantém histórico bloqueado. Novo pedido exige reserva para habilitar o novo chat. Uma reserva futura impede encerramento. Aguarda o horário real de término (normalmente até três minutos) antes de concluir a sessão, registra receitas/custos e verifica R$ 4.000 / R$ 940 → R$ 3.060 / 76,5%, clientes, ticket e idempotência.
 

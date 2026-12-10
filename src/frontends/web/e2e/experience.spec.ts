@@ -198,7 +198,11 @@ for (const width of widths) {
     await expect(page.getByRole('heading', { level: 1, name: 'Estúdios' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Estúdios cadastrados' })).toBeVisible();
     await expect(page.getByLabel('Nome do estúdio')).toHaveCount(2);
-    const name = page.getByLabel('Nome público');
+    // Vínculos por nome, com remoção identificada por artista e estúdio.
+    const longStudio = page.getByRole('article', { name: /^Ateliê Linha Fina/ });
+    await expect(longStudio.getByRole('link', { name: 'Bruno Costa' })).toBeVisible();
+    await expect(longStudio.getByRole('button', { name: /^Remover vínculo de Camila Azevedo com Ateliê Linha Fina/ })).toBeVisible();
+    const name = page.getByLabel('Nome público', { exact: true });
     await name.focus();
     await page.keyboard.type('Novo estúdio');
     await page.keyboard.press('Tab');

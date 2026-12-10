@@ -133,8 +133,9 @@ export async function mockBackend(pageObject: Page, role: 'anonymous' | 'client'
     }
     if (path === '/api/v2/admin/studios') {
       if (role !== 'admin') return json({ status: 403, code: 'catalog.admin_required' }, 403);
-      if (route.request().method() === 'POST') return json({ id: 's3', name: 'Novo estúdio', artistIds: [] }, 201);
-      return json([{ id: 's1', name: 'Moura Tattoo Studio', artistIds: ['a1'] }, { id: 's2', name: 'Ateliê Linha Fina com um nome público bem mais longo que o habitual', artistIds: ['a2', 'a3'] }]);
+      if (route.request().method() === 'POST') return json({ id: 's3', name: 'Novo estúdio', artistIds: [], artists: [] }, 201);
+      const linked = (ids: string[]) => ({ artistIds: ids, artists: artists.filter((a) => ids.includes(a.id)).map(({ id, name }) => ({ id, name })) });
+      return json([{ id: 's1', name: 'Moura Tattoo Studio', ...linked(['a1']) }, { id: 's2', name: 'Ateliê Linha Fina com um nome público bem mais longo que o habitual', ...linked(['a2', 'a3']) }]);
     }
     if (path === '/api/v2/favorites') return json(page([artists[1]]));
     if (path === '/api/v3/engagements') return json(page([currentEngagement()]));
