@@ -14,7 +14,7 @@ P00–P09 concluídas nos recortes documentados. **M5 técnico do backend atingi
 
 ## Executar e testar
 
-O [guia de integração P09](docs/development/integration.md) descreve ambiente próprio com HTTPS, Docker Compose, segredos e dados sintéticos separados. Gateway/Swagger: https://localhost:5291/swagger após a inicialização. [Contratos e exemplos](docs/development/consumer-contracts.md) cobrem os seis serviços, versões, paginação, limites, erros e processos pendentes.
+O [guia de integração P09](docs/development/integration.md) descreve ambiente próprio com HTTPS, Docker Compose, segredos e dados sintéticos separados. Gateway/Swagger: https://localhost:5291/swagger após a inicialização. Para depurar no Visual Studio, ver [executar o backend no Visual Studio](docs/development/visual-studio.md). [Contratos e exemplos](docs/development/consumer-contracts.md) cobrem os seis serviços, versões, paginação, limites, erros e processos pendentes.
 
 A regressão é executada por Test-Backend.ps1 e pela CI, com TRX distintos por projeto. A [verificação P09](docs/verification/p09.md) registra 249 casos únicos com resultado final aprovado, a rodada inicial com falhas, a reexecução completa e o recorte final de OpenAPI. O roteiro real demonstra recuperação, histórico bloqueado, retorno por reserva, indicadores e publicação independente de Finance.
 

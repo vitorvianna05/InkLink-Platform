@@ -1,0 +1,87 @@
+[
+  {
+    "Name": "Backend completo",
+    "Projects": [
+      {
+        "Path": "src\\backend\\services\\Identity\\src\\InkLink.Identity.Api\\InkLink.Identity.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "InkLink.Identity.Api"
+      },
+      {
+        "Path": "src\\backend\\services\\Catalog\\src\\InkLink.Catalog.Api\\InkLink.Catalog.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Engagements\\src\\InkLink.Engagements.Api\\InkLink.Engagements.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Messaging\\src\\InkLink.Messaging.Api\\InkLink.Messaging.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Scheduling\\src\\InkLink.Scheduling.Api\\InkLink.Scheduling.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Finance\\src\\InkLink.Finance.Api\\InkLink.Finance.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\gateway\\InkLink.Gateway\\InkLink.Gateway.csproj",
+        "Action": "Start",
+        "DebugTarget": "InkLink.Gateway"
+      },
+      {
+        "Path": "src\\backend\\bff\\InkLink.Bff\\InkLink.Bff.csproj",
+        "Action": "Start",
+        "DebugTarget": "InkLink.Bff"
+      }
+    ]
+  },
+  {
+    "Name": "Backend sem BFF",
+    "Projects": [
+      {
+        "Path": "src\\backend\\services\\Identity\\src\\InkLink.Identity.Api\\InkLink.Identity.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "InkLink.Identity.Api"
+      },
+      {
+        "Path": "src\\backend\\services\\Catalog\\src\\InkLink.Catalog.Api\\InkLink.Catalog.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Engagements\\src\\InkLink.Engagements.Api\\InkLink.Engagements.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Messaging\\src\\InkLink.Messaging.Api\\InkLink.Messaging.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Scheduling\\src\\InkLink.Scheduling.Api\\InkLink.Scheduling.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\services\\Finance\\src\\InkLink.Finance.Api\\InkLink.Finance.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "src\\backend\\gateway\\InkLink.Gateway\\InkLink.Gateway.csproj",
+        "Action": "Start",
+        "DebugTarget": "InkLink.Gateway"
+      }
+    ]
+  }
+]
